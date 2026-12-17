@@ -105,7 +105,8 @@ function acceptPending() {
 const compareRows = computed(() => {
   const p = pending.value
   if (!p) return []
-  const incoming = p.settings !== undefined ? sanitizeSettings(p.settings).topics.map(resolveTopic) : []
+  const incomingSettings = p.settings !== undefined ? sanitizeSettings(p.settings) : null
+  const incoming = incomingSettings ? incomingSettings.topics.map(t => resolveTopic(t, incomingSettings.customCurses)) : []
   const nameOf = (id: string) =>
     topics.value.find(t => t.id === id)?.name ?? incoming.find(t => t.id === id)?.name ?? id
   const ids = [...new Set([...topics.value.map(t => t.id), ...Object.keys(p.counts)])]
