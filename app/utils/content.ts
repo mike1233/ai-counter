@@ -37,10 +37,11 @@ export interface TopicTexts {
   trollQuotes: string[]
   trollNames: string[]
   buttonLabels: string[]
+  bingo: string[] // vakjes voor de buzzword-bingo
 }
 
 export const textStringKeys = ['title', 'subtitle', 'marquee', 'hackedTitle', 'hackedSubtitle', 'hackBanner'] as const
-export const textListKeys = ['quotes', 'buttonLabels', 'trollQuotes', 'trollNames'] as const
+export const textListKeys = ['quotes', 'buttonLabels', 'trollQuotes', 'trollNames', 'bingo'] as const
 export type TextStringKey = (typeof textStringKeys)[number]
 export type TextListKey = (typeof textListKeys)[number]
 
@@ -107,6 +108,33 @@ export const builtInTopics: TopicDefaults[] = [
         'help',
         'MAAK HET STOPPEN',
         'ik ben ook AI nu'
+      ],
+      bingo: [
+        'ChatGPT',
+        'Copilot',
+        'Claude',
+        'Gemini',
+        'LLM',
+        'prompt',
+        'agent',
+        'agentic',
+        'hallucineren',
+        'het model',
+        'fine-tunen',
+        'vector database',
+        'RAG',
+        'automatiseren',
+        'innovatie',
+        'game changer',
+        'de toekomst',
+        'productiviteit',
+        'efficiënter',
+        'proof of concept',
+        'pilot',
+        'token',
+        'workflow',
+        'use case',
+        'schaalbaar'
       ]
     }
   },
@@ -161,6 +189,33 @@ export const builtInTopics: TopicDefaults[] = [
         'help',
         'VACATURE PLAATSEN',
         'ik ben nu de PO'
+      ],
+      bingo: [
+        'prioriteit',
+        'stakeholder',
+        'roadmap',
+        'scope',
+        'deadline',
+        'MVP',
+        'waarde',
+        'business value',
+        'de klant',
+        'eigenaarschap',
+        'besluit',
+        'draagvlak',
+        'escaleren',
+        'afstemmen',
+        'parkeren',
+        'out of scope',
+        'requirement',
+        'visie',
+        'strategie',
+        'KPI',
+        'OKR',
+        'kwartaal',
+        'sprint review',
+        'demo',
+        'feedback'
       ]
     }
   },
@@ -205,9 +260,65 @@ export const builtInTopics: TopicDefaults[] = [
         'help',
         'ARCHIVEER ALLES',
         'ik ben nu een ticket'
+      ],
+      bingo: [
+        'ticket',
+        'Jira',
+        'epic',
+        'user story',
+        'story points',
+        'refinement',
+        'sprint',
+        'bug',
+        'prio',
+        'blokkade',
+        'definition of done',
+        'acceptatiecriteria',
+        'technische schuld',
+        'tech debt',
+        'later',
+        'volgende sprint',
+        'grooming',
+        'inschatting',
+        'velocity',
+        'burndown',
+        'stand-up',
+        'retro',
+        'duplicaat',
+        "won't fix",
+        'in progress'
       ]
     }
   }
+]
+
+// Algemene vergadertaal: voor nieuwe onderwerpen, en als aanvulling als een bingolijst te kort is
+export const meetingBuzzwords = [
+  'synergie',
+  'laaghangend fruit',
+  'even sparren',
+  'offline oppakken',
+  'helikopterview',
+  'pragmatisch',
+  'quick win',
+  'op de radar',
+  'terugkoppelen',
+  'agenderen',
+  'actiepunt',
+  'aanhaken',
+  'alignment',
+  'ownership',
+  'impact',
+  'next level',
+  'ik deel even mijn scherm',
+  'je staat op mute',
+  'kun je me horen',
+  'nog één dingetje',
+  'hard stop',
+  'een stapje terug',
+  'buiten de kaders',
+  'meenemen',
+  'in de basis'
 ]
 
 // Standaardwaarden voor een zelf toegevoegd onderwerp
@@ -235,7 +346,8 @@ export function genericTopic(id: string, name: string): TopicDefaults {
       ],
       trollQuotes: [...builtInTopics[0]!.texts.trollQuotes],
       trollNames: [...builtInTopics[0]!.texts.trollNames],
-      buttonLabels: [`Daar is ${name} weer`, 'Alweer', 'Serieus?', 'help', 'MAAK HET STOPPEN']
+      buttonLabels: [`Daar is ${name} weer`, 'Alweer', 'Serieus?', 'help', 'MAAK HET STOPPEN'],
+      bingo: [...meetingBuzzwords]
     }
   }
 }

@@ -8,7 +8,11 @@ type SpeechWindow = Window & {
   webkitSpeechRecognition?: new () => any
 }
 
-export function useAiListener(onDetect: (topicId: string, transcript: string) => void) {
+// onText krijgt alle gehoorde tekst (ook tussentijds), bijvoorbeeld voor de bingo
+export function useAiListener(
+  onDetect: (topicId: string, transcript: string) => void,
+  onText?: (text: string) => void
+) {
   const { settings, resolved } = useSettings()
   const supported = ref(false)
   const listening = ref(false)
@@ -50,6 +54,7 @@ export function useAiListener(onDetect: (topicId: string, transcript: string) =>
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const piece: string = event.results[i][0].transcript
         text += piece
+        onText?.(piece)
         // Elk onderwerp apart: "de AI moet de backlog opruimen" telt bij allebei
         for (const topic of resolved.value.topics) {
           const key = `${session}:${i}:${topic.id}`

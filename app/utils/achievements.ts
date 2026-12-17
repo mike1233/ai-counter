@@ -19,7 +19,8 @@ export interface CountEvent {
 }
 
 // Eenmalige gebeurtenissen die niet uit de tellers af te leiden zijn
-export type FlagKey = 'undo' | 'transfer' | 'safeMode' | 'doubleHit' | 'resetRoulette'
+export const flagKeys = ['undo', 'transfer', 'safeMode', 'doubleHit', 'resetRoulette', 'bingo', 'fullCard'] as const
+export type FlagKey = (typeof flagKeys)[number]
 
 export interface AchievementContext {
   counts: Record<string, number>
@@ -176,6 +177,13 @@ export const achievements: AchievementDef[] = [
     check: ctx => !!ctx.flags.doubleHit
   },
   {
+    id: 'first-bingo',
+    name: 'BINGO!',
+    description: 'Een rij, kolom of diagonaal vol op je bingokaart.',
+    tier: 'silver',
+    check: ctx => !!ctx.flags.bingo
+  },
+  {
     id: 'all-round',
     name: 'Allround frustratie',
     description: 'Elk onderwerp minstens één keer op dezelfde dag.',
@@ -262,6 +270,13 @@ export const achievements: AchievementDef[] = [
         const d = new Date(e.t)
         return d.getDay() === 1 && d.getHours() < 10
       })
+  },
+  {
+    id: 'full-card',
+    name: 'Volle kaart',
+    description: 'Alle 25 vakjes van een bingokaart aangekruist.',
+    tier: 'gold',
+    check: ctx => !!ctx.flags.fullCard
   },
   {
     id: 'reset-roulette',

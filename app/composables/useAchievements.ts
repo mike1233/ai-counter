@@ -36,7 +36,7 @@ function sanitizeHistory(raw: unknown): CountEvent[] {
 function sanitizeFlags(raw: unknown): Partial<Record<FlagKey, number>> {
   const out: Partial<Record<FlagKey, number>> = {}
   if (!raw || typeof raw !== 'object') return out
-  for (const k of ['undo', 'transfer', 'safeMode', 'doubleHit', 'resetRoulette'] as FlagKey[]) {
+  for (const k of flagKeys) {
     const v: unknown = Reflect.get(raw, k)
     if (typeof v === 'number' && Number.isFinite(v)) out[k] = v
   }

@@ -3,6 +3,7 @@ const { activeId, topics, activeTopic, countOf, setCount, safeMode } = useCounte
 const { count, has, unlocked, next, progressToNext, chaos, customActive } = useCurses(() => activeTopic.value)
 const { settings, resolved } = useSettings()
 const trophies = useAchievements()
+const bingo = useBingo()
 const toast = useToast()
 
 const texts = computed(() => activeTopic.value.texts)
@@ -110,6 +111,7 @@ function reset() {
 const transferOpen = ref(false)
 const settingsOpen = ref(false)
 const trophiesOpen = ref(false)
+const bingoOpen = ref(false)
 
 let lastMic = { text: '', topic: '', t: 0 }
 const mic = useAiListener((topicId, heard) => {
@@ -118,14 +120,18 @@ const mic = useAiListener((topicId, heard) => {
   }
   lastMic = { text: heard, topic: topicId, t: Date.now() }
   increment(topicId, heard, 'mic')
-})
+}, bingo.hear)
 
 // ---------- Sneltoetsen ----------
 // Spatie of A: actief onderwerp. 1–9: direct bij dat onderwerp, zonder te wisselen.
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)
 const modalOpen = () =>
-  transferOpen.value || settingsOpen.value || trophiesOpen.value || !!document.querySelector('[role="dialog"]')
+  transferOpen.value ||
+  settingsOpen.value ||
+  trophiesOpen.value ||
+  bingoOpen.value ||
+  !!document.querySelector('[role="dialog"]')
 const shortcutsOn = computed(() => settings.value.behavior.shortcuts)
 const lastShortcut = computed(() => Math.min(topics.value.length, MAX_TOPICS))
 
@@ -494,6 +500,15 @@ const drops = computed(() => {
             @click="settings.safeMode = !settings.safeMode"
           />
         </UTooltip>
+        <UTooltip text="Buzzword-bingo">
+          <UButton
+            variant="ghost"
+            color="neutral"
+            icon="i-lucide-grid-3x3"
+            aria-label="Buzzword-bingo"
+            @click="bingoOpen = true"
+          />
+        </UTooltip>
         <UTooltip text="Trofeeënkast">
           <UButton
             variant="ghost"
@@ -520,6 +535,8 @@ const drops = computed(() => {
     <TransferModal v-model:open="transferOpen" />
     <SettingsPanel v-model:open="settingsOpen" />
     <TrophyCabinet v-model:open="trophiesOpen" />
+    <BingoCard v-model:open="bingoOpen" />
+    <BingoConfetti />
     <AchievementPopup />
   </UApp>
 </template>

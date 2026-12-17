@@ -179,7 +179,12 @@ const listFields: { key: TextListKey; label: string; hint: string }[] = [
   { key: 'quotes', label: 'Citaten in de meldingen', hint: 'Eén per regel, er wordt er willekeurig één gekozen.' },
   { key: 'buttonLabels', label: 'Knopteksten', hint: 'Eén per regel. Elke 15 klikken de volgende.' },
   { key: 'trollQuotes', label: 'Trollen-berichten', hint: 'Eén per regel, vanaf de trollenfabriek.' },
-  { key: 'trollNames', label: 'Trollen-namen', hint: 'Eén per regel, zonder @.' }
+  { key: 'trollNames', label: 'Trollen-namen', hint: 'Eén per regel, zonder @.' },
+  {
+    key: 'bingo',
+    label: 'Bingowoorden',
+    hint: 'Eén per regel. Een nieuwe kaart kiest er 24; te weinig wordt aangevuld met vergadertaal.'
+  }
 ]
 
 // Lijsten bewerken we als tekst; pas opslaan bij verlaten van het veld,
@@ -188,7 +193,8 @@ const listDrafts = reactive<Record<TextListKey, string>>({
   quotes: '',
   buttonLabels: '',
   trollQuotes: '',
-  trollNames: ''
+  trollNames: '',
+  bingo: ''
 })
 let draftsFor = ''
 function loadListDrafts() {
