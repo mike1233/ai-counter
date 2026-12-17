@@ -5,11 +5,24 @@
 // AIC2.<base64url deflate JSON>  huidige versie, gecomprimeerd, kan instellingen bevatten
 
 export interface TransferPayload {
-  count: number
+  // Teller per onderwerp-id; oude codes (één getal) worden { ai: n }
+  counts: Record<string, number>
   createdAt: number
   // Ruwe instellingen; nog door sanitizeSettings halen voor gebruik
   settings?: unknown
 }
+
+// Tellers controleren: alleen geldige onderwerp-ids en hele getallen
+export function sanitizeCounts(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {}
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+  for (const [id, v] of Object.entries(raw)) {
+    const n = Number(v)
+    if (/^[a-z0-9-]{1,40}$/.test(id) && Number.isInteger(n) && n > 0 && n <= 1_000_000) out[id] = n
+  }
+  return out
+}
+
 
 const V1 = 'AIC1.'
 const V2 = 'AIC2.'
@@ -31,8 +44,8 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
   return new Uint8Array(await new Response(out).arrayBuffer())
 }
 
-export async function encodeTransfer(count: number, settings?: unknown): Promise<string> {
-  const json = JSON.stringify(settings === undefined ? { c: count, t: Date.now() } : { c: count, t: Date.now(), s: settings })
+export async function encodeTransfer(counts: Record<string, number>, settings?: unknown): Promise<string> {
+  const json = JSON.stringify(settings === undefined ? { c: counts, t: Date.now() } : { c: counts, t: Date.now(), s: settings })
   const packed = await pipe(new TextEncoder().encode(json), new CompressionStream('deflate-raw'))
   return V2 + bytesToBase64Url(packed)
 }
@@ -55,11 +68,19 @@ export async function decodeTransfer(input: string): Promise<TransferPayload | n
       return null
     }
 
-    const count = Number(data?.c)
+    let counts: Record<string, number>
+    if (typeof data?.c === 'number') {
+      const n = data.c
+      if (!Number.isInteger(n) || n < 0 || n > 1_000_000) return null
+      counts = n > 0 ? { ai: n } : {}
+    } else if (data?.c && typeof data.c === 'object') {
+      counts = sanitizeCounts(data.c)
+    } else {
+      return null
+    }
     const createdAt = Number(data?.t)
-    if (!Number.isInteger(count) || count < 0 || count > 1_000_000) return null
     return {
-      count,
+      counts,
       createdAt: Number.isFinite(createdAt) ? createdAt : 0,
       settings: data.s
     }

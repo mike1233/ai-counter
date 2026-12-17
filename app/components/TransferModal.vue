@@ -3,20 +3,24 @@ import { renderSVG } from 'uqr'
 
 const open = defineModel<boolean>('open', { default: false })
 
-const { count } = useCurses()
+const { counts, topics, countOf } = useCounter()
 const { settings, replaceAll } = useSettings()
 const toast = useToast()
 
 // --- Versturen ---
 const includeSettings = ref(false)
-// De stand vastleggen op het moment dat je het venster opent
-const snapshot = ref(0)
+// De standen vastleggen op het moment dat je het venster opent
+const snapshot = ref<Record<string, number>>({})
 const code = ref('')
 const link = ref('')
 
 watch(open, (isOpen) => {
-  if (isOpen) snapshot.value = count.value
+  if (isOpen) snapshot.value = { ...counts.value }
 })
+
+const snapshotSummary = computed(() =>
+  topics.value.map(t => `${t.name} ${snapshot.value[t.id] ?? 0}`).join(' · ')
+)
 
 // Code opnieuw maken als het venster opent of het vinkje verandert (async door compressie)
 watch([open, includeSettings], async () => {
@@ -49,7 +53,7 @@ async function copy(text: string, what: string) {
 
 async function share() {
   try {
-    await navigator.share({ title: 'AI-teller', text: `AI-teller: ${snapshot.value}`, url: link.value })
+    await navigator.share({ title: 'AI-teller', text: `AI-teller: ${snapshotSummary.value}`, url: link.value })
   } catch {
     // Gebruiker heeft het deelvenster gesloten
   }
@@ -79,8 +83,8 @@ function acceptPending() {
   if (!p) return
   const done: string[] = []
   if (applyCount.value) {
-    count.value = p.count
-    done.push(`stand ${p.count}`)
+    counts.value = { ...p.counts }
+    done.push('standen')
   }
   if (p.settings !== undefined && applySettings.value) {
     replaceAll(p.settings)
@@ -91,6 +95,19 @@ function acceptPending() {
   }
   pending.value = null
 }
+
+// Vergelijking per onderwerp: eigen onderwerpen, plus onderwerpen die alleen in de code zitten
+const compareRows = computed(() => {
+  const p = pending.value
+  if (!p) return []
+  const incoming = p.settings !== undefined ? sanitizeSettings(p.settings).topics.map(resolveTopic) : []
+  const nameOf = (id: string) =>
+    topics.value.find(t => t.id === id)?.name ?? incoming.find(t => t.id === id)?.name ?? id
+  const ids = [...new Set([...topics.value.map(t => t.id), ...Object.keys(p.counts)])]
+  return ids
+    .map(id => ({ id, name: nameOf(id), local: countOf(id), received: p.counts[id] ?? 0 }))
+    .filter(r => r.local || r.received || topics.value.some(t => t.id === r.id))
+})
 
 const pendingAge = computed(() => {
   if (!pending.value?.createdAt) return null
@@ -123,8 +140,11 @@ onMounted(() => {
       <div class="space-y-6">
         <section class="space-y-3">
           <h3 class="font-semibold">
-            Versturen <span class="text-muted font-normal">(stand: {{ snapshot }})</span>
+            Versturen
           </h3>
+          <p class="text-sm text-muted">
+            {{ snapshotSummary }}
+          </p>
 
           <UCheckbox
             v-model="includeSettings"
@@ -188,45 +208,54 @@ onMounted(() => {
   >
     <template #body>
       <div v-if="pending" class="space-y-4">
-        <div class="flex items-center justify-center gap-6 text-center">
-          <div>
-            <div class="text-xs text-muted">
-              Dit device
-            </div>
-            <div class="text-4xl font-black tabular-nums">
-              {{ count }}
-            </div>
-          </div>
-          <UIcon name="i-lucide-arrow-left" class="size-6 text-muted" />
-          <div>
-            <div class="text-xs text-muted">
-              Ontvangen
-            </div>
-            <div class="text-4xl font-black tabular-nums text-primary">
-              {{ pending.count }}
-            </div>
-          </div>
-        </div>
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-xs text-muted">
+              <th class="py-1 text-left font-normal">
+                Onderwerp
+              </th>
+              <th class="py-1 text-right font-normal">
+                Dit device
+              </th>
+              <th class="py-1 text-right font-normal">
+                Ontvangen
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-default">
+            <tr v-for="row in compareRows" :key="row.id">
+              <td class="py-1.5">
+                {{ row.name }}
+              </td>
+              <td class="py-1.5 text-right tabular-nums">
+                {{ row.local }}
+              </td>
+              <td class="py-1.5 text-right font-bold tabular-nums" :class="row.received < row.local ? 'text-warning' : 'text-primary'">
+                {{ row.received }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
         <p v-if="pendingAge" class="text-center text-xs text-muted">
           Code gemaakt {{ pendingAge }}
         </p>
 
         <div class="space-y-2">
-          <UCheckbox v-model="applyCount" :label="`Stand overnemen (${pending.count})`" />
+          <UCheckbox v-model="applyCount" label="Standen overnemen" />
           <UCheckbox
             v-if="pending.settings !== undefined"
             v-model="applySettings"
             label="Instellingen overnemen"
-            description="Vervangt al je huidige instellingen."
+            description="Vervangt al je huidige instellingen, ook de onderwerpen."
           />
         </div>
 
         <UAlert
-          v-if="applyCount && pending.count < count"
+          v-if="applyCount && compareRows.some(r => r.received < r.local)"
           color="warning"
           variant="subtle"
           icon="i-lucide-triangle-alert"
-          title="De ontvangen stand is lager dan die op dit device."
+          title="Een of meer ontvangen standen zijn lager dan die op dit device."
         />
       </div>
     </template>

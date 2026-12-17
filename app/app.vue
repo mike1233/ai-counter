@@ -1,11 +1,17 @@
 <script setup lang="ts">
-const { count, has, unlocked, next, progressToNext, chaos, safeMode, curseUnlockedAt } = useCurses()
+const { activeId, topics, activeTopic, countOf, setCount, safeMode } = useCounter()
+const { count, has, unlocked, next, progressToNext, chaos } = useCurses(() => activeTopic.value)
+const { settings, resolved } = useSettings()
 const toast = useToast()
 
-const { settings, resolved } = useSettings()
-const texts = computed(() => resolved.value.texts)
+const texts = computed(() => activeTopic.value.texts)
 const intensity = computed(() => resolved.value.intensity)
 useHead({ title: () => texts.value.title })
+
+// Actief onderwerp verwijderd of onbekend? Dan naar het eerste
+watchEffect(() => {
+  if (!topics.value.some(t => t.id === activeId.value)) activeId.value = topics.value[0]!.id
+})
 
 // Hoofdkleur uit de instellingen live doorzetten naar Nuxt UI
 const appConfig = useAppConfig()
@@ -15,16 +21,38 @@ watchEffect(() => {
 
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!
 
-function increment(heard?: string) {
-  count.value++
+// Tabblad even laten oplichten als er op de achtergrond geteld wordt
+const flashing = ref(new Set<string>())
+function flash(id: string) {
+  flashing.value = new Set(flashing.value).add(id)
+  setTimeout(() => {
+    const s = new Set(flashing.value)
+    s.delete(id)
+    flashing.value = s
+  }, 1500)
+}
 
-  const newCurse = curseUnlockedAt(count.value)
+function increment(topicId = activeTopic.value.id, heard?: string) {
+  const topic = topics.value.find(t => t.id === topicId)
+  if (!topic) return
+  const n = countOf(topicId) + 1
+  setCount(topicId, n)
+
+  const isActive = topicId === activeTopic.value.id
+  if (!isActive) flash(topicId)
+
+  const enabled = enabledCursesFor(topic, safeMode.value)
+  const newCurse = enabled.find(c => c.at === n)
+  const hacked = enabled.some(c => c.key === 'hacked' && n >= c.at)
+  // Bij een ander onderwerp dan het actieve: zeggen waar het bij hoort
+  const where = isActive ? '' : `${topic.name} · `
+
   const toastMode = settings.value.behavior.toasts
   if (toastMode === 'none') return
 
   if (newCurse) {
     toast.add({
-      title: `Nieuwe vloek: ${newCurse.name}`,
+      title: `Nieuwe vloek${isActive ? '' : ` bij ${topic.name}`}: ${newCurse.name}`,
       icon: 'i-lucide-skull',
       color: 'error'
     })
@@ -35,24 +63,24 @@ function increment(heard?: string) {
   if (heard) {
     toast.add({
       title: `🎤 „${heard}"`,
-      description: `Gehoord! AI-suggestie #${count.value}`,
-      icon: 'i-lucide-mic',
+      description: `${where}Gehoord! #${n}`,
+      icon: topic.icon,
       color: 'warning',
       duration: 3000
     })
-  } else if (has('hacked')) {
+  } else if (hacked) {
     toast.add({
-      title: pick(texts.value.trollQuotes),
-      description: `@${pick(texts.value.trollNames)} · ${Math.floor(Math.random() * 9000 + 1000)} likes`,
+      title: pick(topic.texts.trollQuotes),
+      description: `${where}@${pick(topic.texts.trollNames)} · ${Math.floor(Math.random() * 9000 + 1000)} likes`,
       icon: 'i-lucide-skull',
       color: 'success',
       duration: 2500
     })
   } else {
     toast.add({
-      title: pick(texts.value.quotes),
-      description: `AI-suggestie #${count.value}`,
-      icon: 'i-lucide-bot',
+      title: pick(topic.texts.quotes),
+      description: `${where}#${n}`,
+      icon: topic.icon,
       color: 'neutral',
       duration: 2500
     })
@@ -60,30 +88,48 @@ function increment(heard?: string) {
 }
 
 function undo() {
-  if (count.value > 0) count.value--
+  if (count.value > 0) setCount(activeTopic.value.id, count.value - 1)
 }
 
 function reset() {
-  if (confirm('Alles resetten? De vloeken verdwijnen (voorlopig).')) count.value = 0
+  if (confirm(`${activeTopic.value.name} resetten naar 0? De vloeken van dit onderwerp verdwijnen (voorlopig).`)) {
+    setCount(activeTopic.value.id, 0)
+  }
 }
 
 const transferOpen = ref(false)
 const settingsOpen = ref(false)
 
-const mic = useAiListener(heard => increment(heard))
+const mic = useAiListener((topicId, heard) => increment(topicId, heard))
 
-// Spatiebalk of "a" telt ook, behalve als er een venster open is of je aan het typen bent
+// ---------- Sneltoetsen ----------
+// Spatie of A: actief onderwerp. 1–9: direct bij dat onderwerp, zonder te wisselen.
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)
 const modalOpen = () => transferOpen.value || settingsOpen.value || !!document.querySelector('[role="dialog"]')
-
 const shortcutsOn = computed(() => settings.value.behavior.shortcuts)
+const lastShortcut = computed(() => Math.min(topics.value.length, MAX_TOPICS))
+const languages = listenLanguages
+
+function shortcut(run: () => void) {
+  return () => {
+    if (shortcutsOn.value && !modalOpen()) run()
+  }
+}
 
 defineShortcuts({
-  a: () => {
-    if (shortcutsOn.value && !modalOpen()) increment()
-  }
+  a: shortcut(() => increment()),
+  ...Object.fromEntries(
+    Array.from({ length: MAX_TOPICS }, (_, i) => [
+      String(i + 1),
+      shortcut(() => {
+        const t = topics.value[i]
+        if (t) increment(t.id)
+      })
+    ])
+  )
 })
+
 function onKeydown(e: KeyboardEvent) {
   if (!shortcutsOn.value) return
   // Op een gefocuste knop doet de browser zelf al een klik bij spatie
@@ -93,6 +139,22 @@ function onKeydown(e: KeyboardEvent) {
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+
+// ---------- Weergave ----------
+
+const tabItems = computed(() =>
+  topics.value.map(t => ({
+    label: t.name,
+    value: t.id,
+    icon: t.icon,
+    badge: {
+      label: String(countOf(t.id)),
+      color: flashing.value.has(t.id) ? 'error' as const : 'neutral' as const,
+      variant: flashing.value.has(t.id) ? 'solid' as const : 'subtle' as const,
+      class: flashing.value.has(t.id) ? 'tab-flash' : undefined
+    }
+  }))
+)
 
 const display = computed(() => has('roman') ? toRoman(count.value) : String(count.value))
 
@@ -106,14 +168,6 @@ const counterStyle = computed(() => ({
   fontSize: `${(6 + chaos.value * 4) * resolved.value.appearance.counterScale}rem`
 }))
 
-const rootStyle = computed(() => ({
-  cursor: has('cursor') ? robotCursor : undefined,
-  animationDuration: has('disco') ? `${intensity.value.discoSeconds}s` : undefined
-}))
-
-// Lichtkrant: tekst een paar keer herhalen zodat de balk vol loopt
-const marqueeText = computed(() => Array(6).fill(texts.value.marquee).join(' ') + ' ')
-
 const rootClasses = computed(() => ({
   'curse-comic': has('comic'),
   'curse-puke': has('puke'),
@@ -121,9 +175,18 @@ const rootClasses = computed(() => ({
   'curse-hacked': has('hacked')
 }))
 
-const robotCursor = `url("data:image/svg+xml;utf8,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><text y="26" font-size="26">🤖</text></svg>'
-)}") 16 16, auto`
+// Cursor wordt de eerste emoji van het onderwerp
+const emojiCursor = computed(() => `url("data:image/svg+xml;utf8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><text y="26" font-size="26">${activeTopic.value.emoji[0] ?? '🤖'}</text></svg>`
+)}") 16 16, auto`)
+
+const rootStyle = computed(() => ({
+  cursor: has('cursor') ? emojiCursor.value : undefined,
+  animationDuration: has('disco') ? `${intensity.value.discoSeconds}s` : undefined
+}))
+
+// Lichtkrant: tekst een paar keer herhalen zodat de balk vol loopt
+const marqueeText = computed(() => Array(6).fill(texts.value.marquee).join(' ') + ' ')
 
 // Deterministische "random" waarden zodat druppels niet verspringen bij elke klik
 const rand = (i: number, salt: number) => {
@@ -132,13 +195,14 @@ const rand = (i: number, salt: number) => {
 }
 const drops = computed(() => {
   if (!has('rain')) return []
+  const emoji = activeTopic.value.emoji
   const amount = Math.max(0, Math.min((count.value - 12) * 2, intensity.value.rainMax))
   return Array.from({ length: amount }, (_, i) => ({
     left: `${rand(i, 1) * 100}%`,
     duration: `${3 + rand(i, 2) * 5}s`,
     delay: `${-rand(i, 3) * 8}s`,
     size: `${1 + rand(i, 4) * 1.5}rem`,
-    emoji: ['🤖', '✨', '🧠', '💸', '🔮'][Math.floor(rand(i, 5) * 5)]
+    emoji: emoji[Math.floor(rand(i, 5) * emoji.length)]
   }))
 })
 </script>
@@ -182,9 +246,20 @@ const drops = computed(() => {
         :style="has('ascend') ? { animationDuration: `${intensity.ascendSeconds}s` } : undefined"
       >
         <main
-          class="relative z-10 mx-auto flex max-w-2xl flex-col items-center gap-8 px-6 py-16 text-center"
+          class="relative z-10 mx-auto flex max-w-2xl flex-col items-center gap-8 px-6 py-10 text-center"
           :class="{ 'curse-wobble': has('wobble') }"
         >
+          <!-- Onderwerpen -->
+          <UTabs
+            v-if="topics.length > 1"
+            v-model="activeId"
+            :items="tabItems"
+            :content="false"
+            variant="pill"
+            class="w-full"
+            :ui="{ list: 'mx-auto w-fit max-w-full overflow-x-auto overflow-y-hidden', trigger: 'flex-none' }"
+          />
+
           <div>
             <h1 class="text-4xl font-bold" :class="{ 'curse-flip': has('flip') }">
               {{ has('hacked') ? texts.hackedTitle : texts.title }}
@@ -206,7 +281,7 @@ const drops = computed(() => {
             <UButton
               size="xl"
               color="primary"
-              icon="i-lucide-bot"
+              :icon="activeTopic.icon"
               class="px-8 py-4 text-xl"
               @click="increment()"
             >
@@ -226,12 +301,12 @@ const drops = computed(() => {
                   :class="{ 'mic-live': mic.listening.value }"
                   @click="mic.toggle()"
                 >
-                  {{ mic.listening.value ? 'Luistert naar "AI"…' : 'Luisteren' }}
+                  {{ mic.listening.value ? 'Luistert…' : 'Luisteren' }}
                 </UButton>
               </UTooltip>
               <USelect
                 v-model="mic.language.value"
-                :items="listenLanguages"
+                :items="languages"
                 class="w-36"
                 :disabled="!mic.supported.value"
               />
@@ -243,7 +318,7 @@ const drops = computed(() => {
               {{ mic.error.value }}
             </p>
             <p v-if="mic.listening.value" class="text-xs text-dimmed">
-              Spraak wordt door je browser naar Google/Microsoft gestuurd voor herkenning.
+              Luistert naar alle onderwerpen. Spraak wordt door je browser naar Google/Microsoft gestuurd voor herkenning.
             </p>
           </div>
 
@@ -275,7 +350,7 @@ const drops = computed(() => {
             </UBadge>
           </div>
 
-          <div class="flex gap-2">
+          <div class="flex flex-wrap justify-center gap-2">
             <UButton variant="ghost" color="neutral" icon="i-lucide-undo-2" @click="undo">
               -1
             </UButton>
@@ -307,7 +382,9 @@ const drops = computed(() => {
           <SettingsPanel v-model:open="settingsOpen" />
 
           <p v-if="shortcutsOn" class="text-xs text-dimmed">
-            Tip: spatiebalk of <UKbd>A</UKbd> telt ook
+            Tip: spatiebalk of <UKbd>A</UKbd> telt bij dit onderwerp<template v-if="topics.length > 1">
+              , <UKbd>1</UKbd>–<UKbd>{{ lastShortcut }}</UKbd> direct bij een onderwerp
+            </template>
           </p>
         </main>
       </div>
@@ -413,6 +490,13 @@ const drops = computed(() => {
 }
 @keyframes flicker {
   50% { opacity: 0.6; }
+}
+
+.tab-flash {
+  animation: tab-flash 0.4s ease-in-out 3;
+}
+@keyframes tab-flash {
+  50% { transform: scale(1.35); }
 }
 
 .mic-live {

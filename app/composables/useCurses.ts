@@ -1,25 +1,64 @@
-export function useCurses() {
-  const count = useState('ai-count', () => 0)
+// Tellers per onderwerp, het actieve onderwerp, en welke vloeken daarbij horen.
 
-  onMounted(() => {
-    count.value = Number(localStorage.getItem('ai-count') ?? 0) || 0
-  })
-  watch(count, v => localStorage.setItem('ai-count', String(v)))
+const COUNTS_KEY = 'ai-counts'
+const ACTIVE_KEY = 'ai-active-topic'
+const OLD_COUNT_KEY = 'ai-count' // oude versie: één teller (= AI)
 
-  const { settings, effectiveCurses } = useSettings()
+let initialized = false
+
+export function useCounter() {
+  const counts = useState<Record<string, number>>('ai-counts', () => ({}))
+  const activeId = useState<string>('ai-active-topic', () => 'ai')
+  const { settings, resolved } = useSettings()
+
+  if (import.meta.client && !initialized) {
+    initialized = true
+    try {
+      const raw = JSON.parse(localStorage.getItem(COUNTS_KEY) ?? 'null')
+      if (raw && typeof raw === 'object') counts.value = sanitizeCounts(raw)
+      else {
+        const old = Number(localStorage.getItem(OLD_COUNT_KEY) ?? 0)
+        counts.value = old > 0 ? { ai: Math.floor(old) } : {}
+      }
+    } catch {
+      counts.value = {}
+    }
+    activeId.value = localStorage.getItem(ACTIVE_KEY) ?? 'ai'
+    watch(counts, v => localStorage.setItem(COUNTS_KEY, JSON.stringify(v)), { deep: true })
+    watch(activeId, v => localStorage.setItem(ACTIVE_KEY, v))
+  }
+
+  const topics = computed(() => resolved.value.topics)
+  const activeTopic = computed(() => topics.value.find(t => t.id === activeId.value) ?? topics.value[0]!)
+
+  const countOf = (id: string) => counts.value[id] ?? 0
+  function setCount(id: string, n: number) {
+    counts.value = { ...counts.value, [id]: Math.max(0, Math.floor(n)) }
+  }
+
   const safeMode = computed(() => settings.value.safeMode)
 
-  // Alleen vloeken die aan staan tellen mee; in de kantoorveilige modus geen enkele
-  const enabledCurses = computed(() => safeMode.value ? [] : effectiveCurses.value.filter(c => c.enabled))
+  return { counts, activeId, topics, activeTopic, countOf, setCount, safeMode }
+}
 
-  const unlocked = computed(() => enabledCurses.value.filter(c => count.value >= c.at))
-  const next = computed(() => enabledCurses.value.find(c => c.at > count.value))
+// Vloeken die aan staan voor een onderwerp; in de kantoorveilige modus geen enkele
+export function enabledCursesFor(topic: ResolvedTopic, safeMode: boolean) {
+  return safeMode ? [] : topic.curses.filter(c => c.enabled)
+}
+
+// Vloek-status van één onderwerp
+export function useCurses(topic: () => ResolvedTopic) {
+  const { countOf, safeMode } = useCounter()
+
+  const count = computed(() => countOf(topic().id))
+  const enabled = computed(() => enabledCursesFor(topic(), safeMode.value))
+
+  const unlocked = computed(() => enabled.value.filter(c => count.value >= c.at))
+  const next = computed(() => enabled.value.find(c => c.at > count.value))
 
   const active = computed(() => new Set<CurseKey>(unlocked.value.map(c => c.key)))
   const has = (key: CurseKey) => active.value.has(key)
 
-  // De vloek die precies op deze stand ontgrendeld wordt (voor de melding)
-  const curseUnlockedAt = (n: number) => enabledCurses.value.find(c => c.at === n)
   const previousAt = computed(() => unlocked.value.at(-1)?.at ?? 0)
   const progressToNext = computed(() => {
     if (!next.value) return 100
@@ -29,5 +68,5 @@ export function useCurses() {
   // 0..1, groeit door tot 100 zodat alles geleidelijk erger wordt
   const chaos = computed(() => safeMode.value ? 0 : Math.min(count.value / 100, 1))
 
-  return { count, active, has, unlocked, next, progressToNext, chaos, safeMode, curseUnlockedAt }
+  return { count, has, unlocked, next, progressToNext, chaos }
 }

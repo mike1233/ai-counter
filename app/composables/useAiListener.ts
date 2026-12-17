@@ -1,8 +1,8 @@
-// Luistert via de microfoon naar "AI" met de Web Speech API van de browser.
+// Luistert via de microfoon naar de woorden van álle onderwerpen met de Web Speech API.
 // Let op: in Chrome/Edge gaat het geluid naar Google/Microsoft voor de herkenning.
 // Woorden, taal en telwijze komen uit de instellingen.
 
-export function useAiListener(onDetect: (transcript: string) => void) {
+export function useAiListener(onDetect: (topicId: string, transcript: string) => void) {
   const { settings, resolved } = useSettings()
   const supported = ref(false)
   const listening = ref(false)
@@ -48,13 +48,16 @@ export function useAiListener(onDetect: (transcript: string) => void) {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const piece: string = event.results[i][0].transcript
         text += piece
-        const key = `${session}:${i}`
-        let hits = countMentions(piece, resolved.value.micWords)
-        if (settings.value.mic.mode === 'utterance') hits = Math.min(hits, 1)
-        const already = counted.get(key) ?? 0
-        if (hits > already) {
-          counted.set(key, hits)
-          for (let n = already; n < hits; n++) onDetect(piece.trim())
+        // Elk onderwerp apart: "de AI moet de backlog opruimen" telt bij allebei
+        for (const topic of resolved.value.topics) {
+          const key = `${session}:${i}:${topic.id}`
+          let hits = countMentions(piece, topic.words)
+          if (settings.value.mic.mode === 'utterance') hits = Math.min(hits, 1)
+          const already = counted.get(key) ?? 0
+          if (hits > already) {
+            counted.set(key, hits)
+            for (let n = already; n < hits; n++) onDetect(topic.id, piece.trim())
+          }
         }
       }
       transcript.value = text.trim()

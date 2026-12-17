@@ -6,11 +6,11 @@ export const listenLanguages = [
   { label: 'English', value: 'en-US' }
 ]
 
-// Kleine letters, "a.i." → "ai", leestekens weg, spaties samenvoegen
+// Kleine letters, afkortingen als "a.i." / "p.o." → "ai" / "po", leestekens weg, spaties samenvoegen
 export function normalizeTranscript(text: string) {
   return text
     .toLowerCase()
-    .replace(/\ba\.\s?i\.?/g, 'ai')
+    .replace(/(?<![\p{L}\p{N}])(\p{L})\.\s?(\p{L})\.?(?![\p{L}\p{N}])/gu, '$1$2')
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()

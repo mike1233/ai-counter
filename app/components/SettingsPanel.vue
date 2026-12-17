@@ -2,19 +2,31 @@
 const open = defineModel<boolean>('open', { default: false })
 
 const {
-  settings, resolved, effectiveCurses,
-  setCurse, addWord, removeWord, toggleBuiltInWord,
-  setText, setTextList, setIntensity, setAppearance,
-  resetCurses, resetTexts, resetIntensity, resetAppearance, resetMic, resetAll
+  settings, resolved,
+  addTopic, removeTopic, moveTopic, setTopicName, setTopicIcon, setTopicEmoji, resetTopic, resetTopics,
+  addWord, removeWord, resetWords,
+  setCurse, resetCurses,
+  setText, setTextList, resetTexts,
+  setIntensity, setAppearance, resetIntensity, resetAppearance, resetMic, resetAll
 } = useSettings()
+const { activeId, setCount } = useCounter()
 const colorMode = useColorMode()
+const toast = useToast()
 
 const tabs = [
   { label: 'Algemeen', icon: 'i-lucide-sliders-horizontal', slot: 'general' as const },
+  { label: 'Onderwerpen', icon: 'i-lucide-layers', slot: 'topics' as const },
   { label: 'Vloeken', icon: 'i-lucide-skull', slot: 'curses' as const },
   { label: 'Microfoon', icon: 'i-lucide-mic', slot: 'mic' as const },
   { label: 'Teksten', icon: 'i-lucide-type', slot: 'texts' as const }
 ]
+
+const topics = computed(() => resolved.value.topics)
+
+// Welk onderwerp bewerk je in Vloeken / Microfoon / Teksten
+const editId = ref('')
+const editTopic = computed(() => topics.value.find(t => t.id === editId.value) ?? topics.value[0]!)
+const topicOptions = computed(() => topics.value.map(t => ({ label: t.name, value: t.id, icon: t.icon })))
 
 // ---------- Algemeen ----------
 const toastOptions = [
@@ -35,14 +47,45 @@ const swatches: Record<PrimaryColor, string> = {
   yellow: '#eab308', lime: '#84cc16'
 }
 
+// ---------- Onderwerpen ----------
+const iconOptions = topicIcons.map(icon => ({ label: icon.replace('i-lucide-', ''), value: icon, icon }))
+const newTopicName = ref('')
+
+function submitTopic() {
+  const id = addTopic(newTopicName.value)
+  if (id) {
+    newTopicName.value = ''
+    editId.value = id
+  }
+}
+
+function confirmRemoveTopic(topic: ResolvedTopic) {
+  if (!confirm(`"${topic.name}" verwijderen? De teller van dit onderwerp gaat ook weg.`)) return
+  removeTopic(topic.id)
+  setCount(topic.id, 0)
+  toast.add({ title: `${topic.name} verwijderd`, icon: 'i-lucide-trash-2', color: 'neutral', duration: 2000 })
+}
+
+function confirmResetTopics() {
+  if (confirm('Onderwerpen terug naar AI, Product owner en Backlog? Eigen onderwerpen en hun instellingen verdwijnen, tellers van AI/PO/Backlog blijven.')) {
+    resetTopics()
+  }
+}
+
+// Emoji bewerken als tekst, opslaan bij verlaten van het veld
+const emojiDrafts = reactive<Record<string, string>>({})
+function loadEmojiDrafts() {
+  for (const t of topics.value) emojiDrafts[t.id] = t.emoji.join(' ')
+}
+
 // ---------- Vloeken ----------
 // Rijen in vaste volgorde, zodat ze niet verspringen terwijl je een drempel typt
-const rows = computed(() => curses.map(c => effectiveCurses.value.find(e => e.key === c.key)!))
-const cursesChanged = computed(() => Object.keys(settings.value.curses).length > 0)
+const curseRows = computed(() => curses.map(c => editTopic.value.curses.find(e => e.key === c.key)!))
+const cursesChanged = computed(() => Object.keys(editTopic.value.config.curses).length > 0)
 
 function onThreshold(key: CurseKey, value: number | null | undefined) {
   if (typeof value === 'number' && Number.isFinite(value) && value >= 1) {
-    setCurse(key, { at: Math.round(value) })
+    setCurse(editTopic.value.id, key, { at: Math.round(value) })
   }
 }
 
@@ -61,16 +104,25 @@ const micModeOptions = [
 ]
 const newWord = ref('')
 function submitWord() {
-  addWord(newWord.value)
+  addWord(editTopic.value.id, newWord.value)
   newWord.value = ''
 }
+const wordsChanged = computed(() => editTopic.value.config.words !== undefined)
+
+// Test tegen álle onderwerpen, zoals de microfoon ook doet
 const testSentence = ref('')
-const testHits = computed(() =>
-  testSentence.value.trim() ? countMentions(testSentence.value, resolved.value.micWords) : null
-)
+const testResults = computed(() => {
+  if (!testSentence.value.trim()) return null
+  return topics.value
+    .map(t => {
+      const hits = countMentions(testSentence.value, t.words)
+      return { name: t.name, hits: settings.value.mic.mode === 'utterance' ? Math.min(hits, 1) : hits }
+    })
+    .filter(r => r.hits > 0)
+})
 
 // ---------- Teksten ----------
-const stringFields: { key: typeof textStringKeys[number], label: string }[] = [
+const stringFields: { key: TextStringKey, label: string }[] = [
   { key: 'title', label: 'Titel' },
   { key: 'subtitle', label: 'Ondertitel' },
   { key: 'marquee', label: 'Lichtkrant' },
@@ -78,7 +130,7 @@ const stringFields: { key: typeof textStringKeys[number], label: string }[] = [
   { key: 'hackedSubtitle', label: 'Ondertitel bij de trollenfabriek' },
   { key: 'hackBanner', label: 'Hack-banner' }
 ]
-const listFields: { key: typeof textListKeys[number], label: string, hint: string }[] = [
+const listFields: { key: TextListKey, label: string, hint: string }[] = [
   { key: 'quotes', label: 'Citaten in de meldingen', hint: 'Eén per regel, er wordt er willekeurig één gekozen.' },
   { key: 'buttonLabels', label: 'Knopteksten', hint: 'Eén per regel. Elke 15 klikken de volgende.' },
   { key: 'trollQuotes', label: 'Trollen-berichten', hint: 'Eén per regel, vanaf de trollenfabriek.' },
@@ -87,27 +139,43 @@ const listFields: { key: typeof textListKeys[number], label: string, hint: strin
 
 // Lijsten bewerken we als tekst; pas opslaan bij verlaten van het veld,
 // anders verdwijnt een lege regel terwijl je nog aan het typen bent
-const listDrafts = reactive<Record<typeof textListKeys[number], string>>({
+const listDrafts = reactive<Record<TextListKey, string>>({
   quotes: '', buttonLabels: '', trollQuotes: '', trollNames: ''
 })
-function loadDrafts() {
-  for (const { key } of listFields) listDrafts[key] = (settings.value.texts[key] ?? []).join('\n')
+let draftsFor = ''
+function loadListDrafts() {
+  draftsFor = editTopic.value.id
+  for (const { key } of listFields) listDrafts[key] = (editTopic.value.config.texts[key] ?? []).join('\n')
 }
+function commitList(key: TextListKey) {
+  if (draftsFor) setTextList(draftsFor, key, listDrafts[key].split('\n'))
+}
+function commitAllLists() {
+  for (const { key } of listFields) commitList(key)
+}
+
+const textsChanged = computed(() => Object.keys(editTopic.value.config.texts).length > 0)
+
+// Openen: beginnen bij het actieve onderwerp. Sluiten: openstaande lijsten opslaan.
 watch(open, (isOpen) => {
-  if (isOpen) loadDrafts()
-  // Paneel dicht terwijl je nog in een lijst typte: toch opslaan
-  else for (const { key } of listFields) commitList(key)
+  if (isOpen) {
+    editId.value = activeId.value
+    loadEmojiDrafts()
+    loadListDrafts()
+  } else {
+    commitAllLists()
+  }
 })
-watch(() => settings.value.texts, loadDrafts)
-
-function commitList(key: typeof textListKeys[number]) {
-  setTextList(key, listDrafts[key].split('\n'))
-}
-
-const textsChanged = computed(() => Object.keys(settings.value.texts).length > 0)
+// Ander onderwerp kiezen: eerst de lijsten van het vorige opslaan
+watch(editId, () => {
+  commitAllLists()
+  loadListDrafts()
+})
+watch(() => editTopic.value.config.texts, loadListDrafts)
+watch(() => topics.value.map(t => t.id + t.emoji.join('')).join(), loadEmojiDrafts)
 
 function confirmResetAll() {
-  if (confirm('Alle instellingen terug naar standaard? Je teller blijft staan.')) resetAll()
+  if (confirm('Alle instellingen terug naar standaard, ook de onderwerpen? Tellers van AI/PO/Backlog blijven staan.')) resetAll()
 }
 </script>
 
@@ -116,10 +184,16 @@ function confirmResetAll() {
     v-model:open="open"
     title="Instellingen"
     description="Wordt bewaard in deze browser. Meenemen kan via Overzetten."
-    :ui="{ content: 'max-w-lg' }"
+    :ui="{ content: 'max-w-2xl' }"
   >
     <template #body>
-      <UTabs :items="tabs" variant="link" class="w-full" :ui="{ list: 'mb-4' }">
+      <!-- Tabbladen op hun eigen breedte (niet afkappen); te smal = horizontaal scrollen -->
+      <UTabs
+        :items="tabs"
+        variant="link"
+        class="w-full"
+        :ui="{ list: 'mb-4 overflow-x-auto overflow-y-hidden', trigger: 'flex-none' }"
+      >
         <!-- ================= Algemeen ================= -->
         <template #general>
           <div class="space-y-8">
@@ -132,7 +206,7 @@ function confirmResetAll() {
               <USwitch
                 v-model="settings.behavior.shortcuts"
                 label="Sneltoetsen"
-                description="Spatiebalk of A telt +1."
+                description="Spatie of A telt bij het actieve onderwerp, 1–9 direct bij een onderwerp."
               />
               <UFormField label="Meldingen">
                 <USelect v-model="settings.behavior.toasts" :items="toastOptions" class="w-full" />
@@ -202,13 +276,121 @@ function confirmResetAll() {
           </div>
         </template>
 
+        <!-- ================= Onderwerpen ================= -->
+        <template #topics>
+          <div class="space-y-6">
+            <div class="flex items-start justify-between gap-2">
+              <p class="text-sm text-muted">
+                Elk onderwerp heeft een eigen teller, tabblad, woorden, teksten en vloeken. Volgorde = sneltoets 1–{{ MAX_TOPICS }}.
+              </p>
+              <UButton size="xs" variant="ghost" color="neutral" icon="i-lucide-rotate-ccw" @click="confirmResetTopics">
+                Standaard
+              </UButton>
+            </div>
+
+            <ul class="space-y-3">
+              <li
+                v-for="(t, i) in topics"
+                :key="t.id"
+                class="space-y-2 rounded-lg border border-default p-3"
+              >
+                <div class="flex items-center gap-2">
+                  <UKbd>{{ i + 1 }}</UKbd>
+                  <USelect
+                    :model-value="t.icon"
+                    :items="iconOptions"
+                    :icon="t.icon"
+                    class="w-16"
+                    :ui="{ value: 'hidden' }"
+                    aria-label="Icoon"
+                    @update:model-value="(v) => setTopicIcon(t.id, String(v))"
+                  />
+                  <UInput
+                    :model-value="t.name"
+                    class="flex-1"
+                    aria-label="Naam"
+                    autocomplete="off"
+                    @update:model-value="(v) => setTopicName(t.id, String(v ?? ''))"
+                  />
+                  <UFieldGroup>
+                    <UButton
+                      icon="i-lucide-chevron-up"
+                      color="neutral"
+                      variant="outline"
+                      size="sm"
+                      :disabled="i === 0"
+                      aria-label="Omhoog"
+                      @click="moveTopic(t.id, -1)"
+                    />
+                    <UButton
+                      icon="i-lucide-chevron-down"
+                      color="neutral"
+                      variant="outline"
+                      size="sm"
+                      :disabled="i === topics.length - 1"
+                      aria-label="Omlaag"
+                      @click="moveTopic(t.id, 1)"
+                    />
+                  </UFieldGroup>
+                </div>
+                <div class="flex items-center gap-2">
+                  <UInput
+                    v-model="emojiDrafts[t.id]"
+                    class="flex-1"
+                    placeholder="Emoji voor de regen"
+                    aria-label="Emoji"
+                    autocomplete="off"
+                    @blur="setTopicEmoji(t.id, emojiDrafts[t.id] ?? '')"
+                    @keydown.enter="setTopicEmoji(t.id, emojiDrafts[t.id] ?? '')"
+                  />
+                  <UTooltip text="Terug naar standaard">
+                    <UButton
+                      icon="i-lucide-rotate-ccw"
+                      color="neutral"
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Terug naar standaard"
+                      @click="resetTopic(t.id)"
+                    />
+                  </UTooltip>
+                  <UTooltip text="Verwijderen">
+                    <UButton
+                      icon="i-lucide-trash-2"
+                      color="error"
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Verwijderen"
+                      :disabled="topics.length <= 1"
+                      @click="confirmRemoveTopic(t)"
+                    />
+                  </UTooltip>
+                </div>
+              </li>
+            </ul>
+
+            <form v-if="topics.length < MAX_TOPICS" class="flex gap-2" @submit.prevent="submitTopic">
+              <UInput v-model="newTopicName" placeholder="Nieuw onderwerp, bijv. Meetings" class="flex-1" autocomplete="off" />
+              <UButton type="submit" icon="i-lucide-plus" :disabled="!newTopicName.trim()">
+                Toevoegen
+              </UButton>
+            </form>
+            <p v-else class="text-sm text-muted">
+              Maximaal {{ MAX_TOPICS }} onderwerpen.
+            </p>
+          </div>
+        </template>
+
         <!-- ================= Vloeken ================= -->
         <template #curses>
           <div class="space-y-8">
             <section class="space-y-3">
+              <UFormField label="Onderwerp">
+                <USelect v-model="editId" :items="topicOptions" :icon="editTopic.icon" class="w-full" />
+              </UFormField>
+
               <div class="flex items-start justify-between gap-2">
                 <p class="text-sm text-muted">
-                  Aan/uit en vanaf welke stand.
+                  Aan/uit en vanaf welke stand, voor {{ editTopic.name }}.
                 </p>
                 <UButton
                   v-if="cursesChanged"
@@ -216,18 +398,18 @@ function confirmResetAll() {
                   variant="ghost"
                   color="neutral"
                   icon="i-lucide-rotate-ccw"
-                  @click="resetCurses"
+                  @click="resetCurses(editTopic.id)"
                 >
                   Standaard
                 </UButton>
               </div>
 
               <ul class="divide-y divide-default">
-                <li v-for="c in rows" :key="c.key" class="flex items-center gap-3 py-2">
+                <li v-for="c in curseRows" :key="c.key" class="flex items-center gap-3 py-2">
                   <USwitch
                     :model-value="c.enabled"
                     :aria-label="c.name"
-                    @update:model-value="(v: boolean) => setCurse(c.key, { enabled: v })"
+                    @update:model-value="(v: boolean) => setCurse(editTopic.id, c.key, { enabled: v })"
                   />
                   <div class="min-w-0 flex-1">
                     <div class="truncate text-sm" :class="{ 'text-dimmed line-through': !c.enabled }">
@@ -254,9 +436,14 @@ function confirmResetAll() {
 
             <section class="space-y-4">
               <div class="flex items-center justify-between">
-                <h3 class="font-semibold">
-                  Hoe erg
-                </h3>
+                <div>
+                  <h3 class="font-semibold">
+                    Hoe erg
+                  </h3>
+                  <p class="text-xs text-muted">
+                    Geldt voor alle onderwerpen.
+                  </p>
+                </div>
                 <UButton
                   v-if="intensityChanged"
                   size="xs"
@@ -291,7 +478,7 @@ function confirmResetAll() {
             <section class="space-y-4">
               <div class="flex items-center justify-between">
                 <p class="text-sm text-muted">
-                  Waar het luisteren op reageert en hoe het telt.
+                  De microfoon luistert naar de woorden van alle onderwerpen tegelijk.
                 </p>
                 <UButton size="xs" variant="ghost" color="neutral" icon="i-lucide-rotate-ccw" @click="resetMic">
                   Standaard
@@ -308,39 +495,45 @@ function confirmResetAll() {
             <USeparator />
 
             <section class="space-y-3">
-              <h3 class="font-semibold">
-                Standaardwoorden
-              </h3>
-              <div class="grid grid-cols-2 gap-2">
-                <UCheckbox
-                  v-for="b in builtInMicWords"
-                  :key="b.word"
-                  :model-value="!settings.mic.disabledWords.includes(b.word)"
-                  :label="b.label"
-                  @update:model-value="(v) => toggleBuiltInWord(b.word, v === true)"
-                />
-              </div>
-            </section>
+              <UFormField label="Woorden voor onderwerp">
+                <USelect v-model="editId" :items="topicOptions" :icon="editTopic.icon" class="w-full" />
+              </UFormField>
 
-            <section class="space-y-3">
-              <h3 class="font-semibold">
-                Eigen woorden
-              </h3>
-              <div v-if="settings.mic.extraWords.length" class="flex flex-wrap gap-1.5">
+              <div class="flex items-center justify-between">
+                <p class="text-sm text-muted">
+                  Klik op een woord om het weg te halen.
+                </p>
+                <UButton
+                  v-if="wordsChanged"
+                  size="xs"
+                  variant="ghost"
+                  color="neutral"
+                  icon="i-lucide-rotate-ccw"
+                  @click="resetWords(editTopic.id)"
+                >
+                  Standaard
+                </UButton>
+              </div>
+
+              <div v-if="editTopic.words.length" class="flex flex-wrap gap-1.5">
                 <UBadge
-                  v-for="w in settings.mic.extraWords"
+                  v-for="w in editTopic.words"
                   :key="w"
                   color="primary"
                   variant="soft"
                   class="cursor-pointer"
                   trailing-icon="i-lucide-x"
-                  @click="removeWord(w)"
+                  @click="removeWord(editTopic.id, w)"
                 >
                   {{ w }}
                 </UBadge>
               </div>
+              <p v-else class="text-sm text-warning">
+                Nog geen woorden: de microfoon telt niets voor {{ editTopic.name }}.
+              </p>
+
               <form class="flex gap-2" @submit.prevent="submitWord">
-                <UInput v-model="newWord" placeholder="Bijv. ChatGPT, Copilot, LLM" class="flex-1" autocomplete="off" />
+                <UInput v-model="newWord" :placeholder="`Woord voor ${editTopic.name}`" class="flex-1" autocomplete="off" />
                 <UButton type="submit" icon="i-lucide-plus" :disabled="!newWord.trim()">
                   Toevoegen
                 </UButton>
@@ -349,15 +542,12 @@ function confirmResetAll() {
 
             <section class="space-y-1">
               <UInput v-model="testSentence" placeholder="Test een zin…" icon="i-lucide-flask-conical" class="w-full" autocomplete="off" />
-              <p v-if="testHits !== null" class="text-sm" :class="testHits ? 'text-success' : 'text-muted'">
-                <template v-if="!testHits">
-                  ✗ Dit telt niet
-                </template>
-                <template v-else-if="settings.mic.mode === 'mention'">
-                  ✓ Dit telt {{ testHits }}×
+              <p v-if="testResults" class="text-sm" :class="testResults.length ? 'text-success' : 'text-muted'">
+                <template v-if="!testResults.length">
+                  ✗ Dit telt bij geen enkel onderwerp
                 </template>
                 <template v-else>
-                  ✓ Dit telt
+                  ✓ Telt bij {{ testResults.map(r => r.hits > 1 ? `${r.name} (${r.hits}×)` : r.name).join(', ') }}
                 </template>
               </p>
             </section>
@@ -367,6 +557,10 @@ function confirmResetAll() {
         <!-- ================= Teksten ================= -->
         <template #texts>
           <div class="space-y-6">
+            <UFormField label="Onderwerp">
+              <USelect v-model="editId" :items="topicOptions" :icon="editTopic.icon" class="w-full" />
+            </UFormField>
+
             <div class="flex items-center justify-between">
               <p class="text-sm text-muted">
                 Leeg laten = standaardtekst.
@@ -377,26 +571,26 @@ function confirmResetAll() {
                 variant="ghost"
                 color="neutral"
                 icon="i-lucide-rotate-ccw"
-                @click="resetTexts"
+                @click="resetTexts(editTopic.id)"
               >
                 Standaard
               </UButton>
             </div>
 
-            <UFormField v-for="f in stringFields" :key="f.key" :label="f.label">
+            <UFormField v-for="f in stringFields" :key="`${editTopic.id}-${f.key}`" :label="f.label">
               <UInput
-                :model-value="settings.texts[f.key] ?? ''"
-                :placeholder="defaultTexts[f.key]"
+                :model-value="editTopic.config.texts[f.key] ?? ''"
+                :placeholder="editTopic.defaults.texts[f.key]"
                 class="w-full"
                 autocomplete="off"
-                @update:model-value="(v) => setText(f.key, String(v ?? ''))"
+                @update:model-value="(v) => setText(editTopic.id, f.key, String(v ?? ''))"
               />
             </UFormField>
 
-            <UFormField v-for="f in listFields" :key="f.key" :label="f.label" :help="f.hint">
+            <UFormField v-for="f in listFields" :key="`${editTopic.id}-${f.key}`" :label="f.label" :help="f.hint">
               <UTextarea
                 v-model="listDrafts[f.key]"
-                :placeholder="defaultTexts[f.key].join('\n')"
+                :placeholder="editTopic.defaults.texts[f.key].join('\n')"
                 :rows="4"
                 autoresize
                 :maxrows="12"
