@@ -113,7 +113,10 @@ export function useSettings() {
   function removeWord(id: string, word: string) {
     const t = topicConfig(id)
     if (!t) return
-    setWords(id, (t.words ?? topicDefaults(t).words).filter(w => w !== word))
+    setWords(
+      id,
+      (t.words ?? topicDefaults(t).words).filter(w => w !== word)
+    )
   }
 
   function resetWords(id: string) {
@@ -155,7 +158,11 @@ export function useSettings() {
   function duplicateCustomCurse(id: string): string | null {
     const src = settings.value.customCurses.find(c => c.id === id)
     if (!src || settings.value.customCurses.length >= MAX_CUSTOM_CURSES) return null
-    const copy: CustomCurse = { ...structuredClone(toRaw(src)), id: newCustomCurse().id, name: `${src.name} (kopie)`.slice(0, 40) }
+    const copy: CustomCurse = {
+      ...structuredClone(toRaw(src)),
+      id: newCustomCurse().id,
+      name: `${src.name} (kopie)`.slice(0, 40)
+    }
     settings.value.customCurses.push(copy)
     return copy.id
   }
@@ -198,7 +205,10 @@ export function useSettings() {
   function setTextList(id: string, key: TextListKey, value: string[]) {
     const t = topicConfig(id)
     if (!t) return
-    const v = value.map(x => x.trim().slice(0, SETTINGS_LIMITS.text)).filter(Boolean).slice(0, SETTINGS_LIMITS.list)
+    const v = value
+      .map(x => x.trim().slice(0, SETTINGS_LIMITS.text))
+      .filter(Boolean)
+      .slice(0, SETTINGS_LIMITS.list)
     const texts = { ...t.texts }
     if (!v.length || sameList(v, topicDefaults(t).texts[key])) delete texts[key]
     else texts[key] = v
@@ -227,10 +237,18 @@ export function useSettings() {
     settings.value.appearance = appearance
   }
 
-  const resetIntensity = () => { settings.value.intensity = {} }
-  const resetAppearance = () => { settings.value.appearance = {} }
-  const resetMic = () => { settings.value.mic = defaultSettings().mic }
-  const resetAll = () => { settings.value = defaultSettings() }
+  const resetIntensity = () => {
+    settings.value.intensity = {}
+  }
+  const resetAppearance = () => {
+    settings.value.appearance = {}
+  }
+  const resetMic = () => {
+    settings.value.mic = defaultSettings().mic
+  }
+  const resetAll = () => {
+    settings.value = defaultSettings()
+  }
 
   function replaceAll(raw: unknown) {
     settings.value = sanitizeSettings(raw)

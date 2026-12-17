@@ -15,21 +15,27 @@ const snapshot = ref<Record<string, number>>({})
 const code = ref('')
 const link = ref('')
 
-watch(open, (isOpen) => {
+watch(open, isOpen => {
   if (isOpen) snapshot.value = { ...counts.value }
 })
 
-const snapshotSummary = computed(() =>
-  topics.value.map(t => `${t.name} ${snapshot.value[t.id] ?? 0}`).join(' · ')
-)
+const snapshotSummary = computed(() => topics.value.map(t => `${t.name} ${snapshot.value[t.id] ?? 0}`).join(' · '))
 
 // Code opnieuw maken als het venster opent of het vinkje verandert (async door compressie)
-watch([open, includeSettings], async () => {
-  if (!open.value) return
-  const c = await encodeTransfer(snapshot.value, includeSettings.value ? toRaw(settings.value) : undefined, trophies.unlocked.value)
-  code.value = c
-  link.value = transferLinkFor(c)
-}, { immediate: true })
+watch(
+  [open, includeSettings],
+  async () => {
+    if (!open.value) return
+    const c = await encodeTransfer(
+      snapshot.value,
+      includeSettings.value ? toRaw(settings.value) : undefined,
+      trophies.unlocked.value
+    )
+    code.value = c
+    link.value = transferLinkFor(c)
+  },
+  { immediate: true }
+)
 
 // Een QR-code kan maar een beperkte hoeveelheid tekst bevatten
 const qr = computed(() => {
@@ -106,7 +112,9 @@ const compareRows = computed(() => {
   const p = pending.value
   if (!p) return []
   const incomingSettings = p.settings !== undefined ? sanitizeSettings(p.settings) : null
-  const incoming = incomingSettings ? incomingSettings.topics.map(t => resolveTopic(t, incomingSettings.customCurses)) : []
+  const incoming = incomingSettings
+    ? incomingSettings.topics.map(t => resolveTopic(t, incomingSettings.customCurses))
+    : []
   const nameOf = (id: string) =>
     topics.value.find(t => t.id === id)?.name ?? incoming.find(t => t.id === id)?.name ?? id
   const ids = [...new Set([...topics.value.map(t => t.id), ...Object.keys(p.counts)])]
@@ -145,9 +153,7 @@ onMounted(() => {
     <template #body>
       <div class="space-y-6">
         <section class="space-y-3">
-          <h3 class="font-semibold">
-            Versturen
-          </h3>
+          <h3 class="font-semibold">Versturen</h3>
           <p class="text-sm text-muted">
             {{ snapshotSummary }}
           </p>
@@ -158,7 +164,11 @@ onMounted(() => {
             description="Vloeken, teksten, microfoonwoorden, uiterlijk. De code wordt dan langer."
           />
 
-          <div v-if="qr.svg" class="mx-auto w-52 rounded-lg bg-white p-1 [&>svg]:h-auto [&>svg]:w-full" v-html="qr.svg" />
+          <div
+            v-if="qr.svg"
+            class="mx-auto w-52 rounded-lg bg-white p-1 [&>svg]:h-auto [&>svg]:w-full"
+            v-html="qr.svg"
+          />
           <UAlert
             v-else-if="qr.tooLong"
             color="warning"
@@ -167,18 +177,29 @@ onMounted(() => {
             title="Te veel voor een QR-code"
             description="Gebruik de link of de code hieronder."
           />
-          <p v-if="qr.svg" class="text-center text-xs text-muted">
-            Scan met de camera van je telefoon
-          </p>
+          <p v-if="qr.svg" class="text-center text-xs text-muted">Scan met de camera van je telefoon</p>
 
           <div class="flex flex-wrap gap-2">
             <UButton icon="i-lucide-link" variant="soft" :disabled="!link" @click="copy(link, 'Link')">
               Kopieer link
             </UButton>
-            <UButton icon="i-lucide-clipboard" variant="soft" color="neutral" :disabled="!code" @click="copy(code, 'Code')">
+            <UButton
+              icon="i-lucide-clipboard"
+              variant="soft"
+              color="neutral"
+              :disabled="!code"
+              @click="copy(code, 'Code')"
+            >
               Kopieer code
             </UButton>
-            <UButton v-if="canShare" icon="i-lucide-share-2" variant="soft" color="neutral" :disabled="!link" @click="share">
+            <UButton
+              v-if="canShare"
+              icon="i-lucide-share-2"
+              variant="soft"
+              color="neutral"
+              :disabled="!link"
+              @click="share"
+            >
               Delen
             </UButton>
           </div>
@@ -187,19 +208,10 @@ onMounted(() => {
         <USeparator />
 
         <section class="space-y-3">
-          <h3 class="font-semibold">
-            Ontvangen
-          </h3>
+          <h3 class="font-semibold">Ontvangen</h3>
           <form class="flex gap-2" @submit.prevent="receive(pasted)">
-            <UInput
-              v-model="pasted"
-              placeholder="Plak een code of link"
-              class="flex-1"
-              autocomplete="off"
-            />
-            <UButton type="submit" icon="i-lucide-download" :disabled="!pasted.trim()">
-              Laden
-            </UButton>
+            <UInput v-model="pasted" placeholder="Plak een code of link" class="flex-1" autocomplete="off" />
+            <UButton type="submit" icon="i-lucide-download" :disabled="!pasted.trim()"> Laden </UButton>
           </form>
         </section>
       </div>
@@ -210,22 +222,20 @@ onMounted(() => {
   <UModal
     :open="!!pending"
     title="Voortgang ontvangen"
-    @update:open="(v: boolean) => { if (!v) pending = null }"
+    @update:open="
+      (v: boolean) => {
+        if (!v) pending = null
+      }
+    "
   >
     <template #body>
       <div v-if="pending" class="space-y-4">
         <table class="w-full text-sm">
           <thead>
             <tr class="text-xs text-muted">
-              <th class="py-1 text-left font-normal">
-                Onderwerp
-              </th>
-              <th class="py-1 text-right font-normal">
-                Dit device
-              </th>
-              <th class="py-1 text-right font-normal">
-                Ontvangen
-              </th>
+              <th class="py-1 text-left font-normal">Onderwerp</th>
+              <th class="py-1 text-right font-normal">Dit device</th>
+              <th class="py-1 text-right font-normal">Ontvangen</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-default">
@@ -236,18 +246,23 @@ onMounted(() => {
               <td class="py-1.5 text-right tabular-nums">
                 {{ row.local }}
               </td>
-              <td class="py-1.5 text-right font-bold tabular-nums" :class="row.received < row.local ? 'text-warning' : 'text-primary'">
+              <td
+                class="py-1.5 text-right font-bold tabular-nums"
+                :class="row.received < row.local ? 'text-warning' : 'text-primary'"
+              >
                 {{ row.received }}
               </td>
             </tr>
           </tbody>
         </table>
-        <p v-if="pendingAge" class="text-center text-xs text-muted">
-          Code gemaakt {{ pendingAge }}
-        </p>
+        <p v-if="pendingAge" class="text-center text-xs text-muted">Code gemaakt {{ pendingAge }}</p>
 
         <div class="space-y-2">
-          <UCheckbox v-model="applyCount" label="Standen overnemen" description="Behaalde trofeeën worden samengevoegd." />
+          <UCheckbox
+            v-model="applyCount"
+            label="Standen overnemen"
+            description="Behaalde trofeeën worden samengevoegd."
+          />
           <UCheckbox
             v-if="pending.settings !== undefined"
             v-model="applySettings"
@@ -267,9 +282,7 @@ onMounted(() => {
     </template>
     <template #footer>
       <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="ghost" @click="pending = null">
-          Annuleren
-        </UButton>
+        <UButton color="neutral" variant="ghost" @click="pending = null"> Annuleren </UButton>
         <UButton
           icon="i-lucide-check"
           :disabled="!applyCount && !(pending?.settings !== undefined && applySettings)"

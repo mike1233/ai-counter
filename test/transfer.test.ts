@@ -31,21 +31,23 @@ describe('overzet-codes', () => {
     expect(data?.createdAt).toBe(1797504954344)
   })
 
-  it.each(['hallo', 'AIC2.xxxx', 'AIC1.xxx', '', 'AIC2.'])('weigert rommel: %s', async (input) => {
+  it.each(['hallo', 'AIC2.xxxx', 'AIC1.xxx', '', 'AIC2.'])('weigert rommel: %s', async input => {
     expect(await decodeTransfer(input)).toBeNull()
   })
 })
 
 describe('sanitizeCounts', () => {
   it('houdt alleen geldige ids en positieve hele getallen', () => {
-    expect(sanitizeCounts({
-      'ai': 3,
-      'po': -1,
-      'BAD ID': 5,
-      'backlog': 2.5,
-      't-x': '7',
-      'huge': 2_000_000
-    })).toEqual({ 'ai': 3, 't-x': 7 })
+    expect(
+      sanitizeCounts({
+        ai: 3,
+        po: -1,
+        'BAD ID': 5,
+        backlog: 2.5,
+        't-x': '7',
+        huge: 2_000_000
+      })
+    ).toEqual({ ai: 3, 't-x': 7 })
   })
 
   it('geeft een leeg object voor niet-objecten', () => {

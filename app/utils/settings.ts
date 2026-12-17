@@ -17,7 +17,7 @@ export const defaultIntensity = {
   discoSeconds: 3 // seconden per kleurenrondje bij Disco
 }
 export type Intensity = typeof defaultIntensity
-export const intensityLimits: Record<keyof Intensity, { min: number, max: number, step: number }> = {
+export const intensityLimits: Record<keyof Intensity, { min: number; max: number; step: number }> = {
   rainMax: { min: 0, max: 200, step: 5 },
   tiltMax: { min: 0, max: 180, step: 1 },
   ascendSeconds: { min: 2, max: 120, step: 1 },
@@ -25,10 +25,25 @@ export const intensityLimits: Record<keyof Intensity, { min: number, max: number
 }
 
 export const primaryColors = [
-  'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet',
-  'purple', 'fuchsia', 'pink', 'rose', 'red', 'orange', 'amber', 'yellow', 'lime'
+  'green',
+  'emerald',
+  'teal',
+  'cyan',
+  'sky',
+  'blue',
+  'indigo',
+  'violet',
+  'purple',
+  'fuchsia',
+  'pink',
+  'rose',
+  'red',
+  'orange',
+  'amber',
+  'yellow',
+  'lime'
 ] as const
-export type PrimaryColor = typeof primaryColors[number]
+export type PrimaryColor = (typeof primaryColors)[number]
 
 export const defaultAppearance = {
   primary: 'green' as PrimaryColor,
@@ -114,8 +129,18 @@ export function topicDefaults(config: TopicConfig): TopicDefaults {
 // Alle vloeken met hun standaarddrempel: ingebouwd en eigen
 export function curseCatalog(customCurses: CustomCurse[]) {
   return [
-    ...curses.map(c => ({ key: c.key as string, name: c.name, at: c.at, custom: undefined as CustomCurse | undefined })),
-    ...customCurses.map(c => ({ key: c.id, name: c.name || 'Naamloze vloek', at: Number.isFinite(c.at) && c.at > 0 ? c.at : 15, custom: c }))
+    ...curses.map(c => ({
+      key: c.key as string,
+      name: c.name,
+      at: c.at,
+      custom: undefined as CustomCurse | undefined
+    })),
+    ...customCurses.map(c => ({
+      key: c.id,
+      name: c.name || 'Naamloze vloek',
+      at: Number.isFinite(c.at) && c.at > 0 ? c.at : 15,
+      custom: c
+    }))
   ]
 }
 
@@ -157,12 +182,16 @@ const TOPIC_ID = /^[a-z0-9-]{1,40}$/
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const cleanText = (v: unknown, max = MAX_TEXT) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 const cleanList = (v: unknown, max = MAX_LIST) =>
-  Array.isArray(v) ? v.map(x => cleanText(x)).filter(Boolean).slice(0, max) : []
+  Array.isArray(v)
+    ? v
+        .map(x => cleanText(x))
+        .filter(Boolean)
+        .slice(0, max)
+    : []
 export const clampNumber = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 export const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
-export const cleanWords = (v: unknown) =>
-  [...new Set(cleanList(v, MAX_WORDS).map(normalizeTranscript).filter(Boolean))]
+export const cleanWords = (v: unknown) => [...new Set(cleanList(v, MAX_WORDS).map(normalizeTranscript).filter(Boolean))]
 
 function sanitizeTexts(raw: unknown, defaults: TopicTexts): Partial<TopicTexts> {
   const out: Partial<TopicTexts> = {}
@@ -178,7 +207,7 @@ function sanitizeTexts(raw: unknown, defaults: TopicTexts): Partial<TopicTexts> 
   return out
 }
 
-function sanitizeCurses(raw: unknown, catalog: { key: string, at: number }[]): Record<string, CurseOverride> {
+function sanitizeCurses(raw: unknown, catalog: { key: string; at: number }[]): Record<string, CurseOverride> {
   const out: Record<string, CurseOverride> = {}
   if (!isObj(raw)) return out
   for (const c of catalog) {
@@ -195,7 +224,7 @@ function sanitizeCurses(raw: unknown, catalog: { key: string, at: number }[]): R
   return out
 }
 
-function sanitizeTopic(raw: unknown, catalog: { key: string, at: number }[]): TopicConfig | null {
+function sanitizeTopic(raw: unknown, catalog: { key: string; at: number }[]): TopicConfig | null {
   if (!isObj(raw) || typeof raw.id !== 'string' || !TOPIC_ID.test(raw.id)) return null
   const builtIn = builtInTopics.find(t => t.id === raw.id)
   const name = cleanText(raw.name, 40)

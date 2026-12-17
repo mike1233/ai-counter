@@ -19,11 +19,16 @@ function loadJson(key: string) {
 function sanitizeHistory(raw: unknown): CountEvent[] {
   if (!Array.isArray(raw)) return []
   return raw
-    .filter((e): e is CountEvent =>
-      !!e && typeof e === 'object'
-      && typeof e.t === 'number' && Number.isFinite(e.t)
-      && typeof e.topic === 'string' && /^[a-z0-9-]{1,40}$/.test(e.topic)
-      && ['click', 'key', 'mic'].includes(e.source))
+    .filter(
+      (e): e is CountEvent =>
+        !!e &&
+        typeof e === 'object' &&
+        typeof e.t === 'number' &&
+        Number.isFinite(e.t) &&
+        typeof e.topic === 'string' &&
+        /^[a-z0-9-]{1,40}$/.test(e.topic) &&
+        ['click', 'key', 'mic'].includes(e.source)
+    )
     .toSorted((a, b) => a.t - b.t)
     .slice(-MAX_HISTORY)
 }
@@ -50,7 +55,7 @@ export function useAchievements() {
 
   const context = computed<AchievementContext>(() => ({
     counts: counts.value,
-    topics: resolved.value.topics.map((t) => {
+    topics: resolved.value.topics.map(t => {
       // Ongeacht de kantoorveilige modus: het gaat om de stand, niet om wat je ziet
       const enabled = t.curses.filter(c => c.enabled)
       return {
@@ -88,13 +93,22 @@ export function useAchievements() {
     watch(flags, v => localStorage.setItem(FLAGS_KEY, JSON.stringify(v)), { deep: true })
 
     // Kantoorveilig aanzetten = trofee
-    watch(() => settings.value.safeMode, (on) => {
-      if (on) flag('safeMode')
-    })
+    watch(
+      () => settings.value.safeMode,
+      on => {
+        if (on) flag('safeMode')
+      }
+    )
 
     // Bij elke verandering opnieuw kijken; in één tik samengevoegd
     watch(
-      () => [counts.value, history.value.length, flags.value, settings.value.customCurses.length, settings.value.topics],
+      () => [
+        counts.value,
+        history.value.length,
+        flags.value,
+        settings.value.customCurses.length,
+        settings.value.topics
+      ],
       () => evaluate(),
       { deep: true }
     )

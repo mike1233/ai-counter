@@ -18,7 +18,9 @@ export function useAiListener(onDetect: (topicId: string, transcript: string) =>
   // Taal staat in de instellingen, zodat hij onthouden wordt
   const language = computed({
     get: () => settings.value.mic.language,
-    set: (v: string) => { settings.value.mic.language = v }
+    set: (v: string) => {
+      settings.value.mic.language = v
+    }
   })
   let recognition: any = null
   let session = 0

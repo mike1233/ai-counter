@@ -16,13 +16,13 @@ export const curses = [
   { at: 30, key: 'cursor', name: 'Je cursor is gekaapt' },
   { at: 35, key: 'roman', name: 'Romeinse cijfers' },
   { at: 42, key: 'glitch', name: 'Chromatische aberratie' },
-  { at: 50, key: 'flip', name: 'Titel op z\'n kop' },
+  { at: 50, key: 'flip', name: "Titel op z'n kop" },
   { at: 67, key: 'hacked', name: 'Gehackt door een Russische trollenfabriek' },
   { at: 69, key: 'nice', name: 'nice' },
   { at: 100, key: 'ascend', name: 'Ascensie' }
 ] as const
 
-export type CurseKey = typeof curses[number]['key']
+export type CurseKey = (typeof curses)[number]['key']
 
 // ---------- Onderwerpen ----------
 
@@ -41,8 +41,8 @@ export interface TopicTexts {
 
 export const textStringKeys = ['title', 'subtitle', 'marquee', 'hackedTitle', 'hackedSubtitle', 'hackBanner'] as const
 export const textListKeys = ['quotes', 'buttonLabels', 'trollQuotes', 'trollNames'] as const
-export type TextStringKey = typeof textStringKeys[number]
-export type TextListKey = typeof textListKeys[number]
+export type TextStringKey = (typeof textStringKeys)[number]
+export type TextListKey = (typeof textListKeys)[number]
 
 export interface TopicDefaults {
   id: string
@@ -91,8 +91,23 @@ export const builtInTopics: TopicDefaults[] = [
         'Слава нейросетям!',
         'Ik ben Henk uit Amsterdam (echt)'
       ],
-      trollNames: ['patriot_bot_4821', 'henk_nl_1987', 'ivan.ai', 'echte_nederlander_07', 'trollfarm_intern', 'user8837261'],
-      buttonLabels: ['Iemand zei AI', 'Alweer AI', 'AI. Natuurlijk.', 'AI AI AI', 'help', 'MAAK HET STOPPEN', 'ik ben ook AI nu']
+      trollNames: [
+        'patriot_bot_4821',
+        'henk_nl_1987',
+        'ivan.ai',
+        'echte_nederlander_07',
+        'trollfarm_intern',
+        'user8837261'
+      ],
+      buttonLabels: [
+        'Iemand zei AI',
+        'Alweer AI',
+        'AI. Natuurlijk.',
+        'AI AI AI',
+        'help',
+        'MAAK HET STOPPEN',
+        'ik ben ook AI nu'
+      ]
     }
   },
   {
@@ -100,7 +115,16 @@ export const builtInTopics: TopicDefaults[] = [
     name: 'Product owner',
     icon: 'i-lucide-crown',
     emoji: ['👑', '🙋', '❓', '🧭', '📋'],
-    words: ['product owner', 'productowner', 'po', 'p o', 'producteigenaar', 'product eigenaar', 'wie beslist dat', 'wie bepaalt dat'],
+    words: [
+      'product owner',
+      'productowner',
+      'po',
+      'p o',
+      'producteigenaar',
+      'product eigenaar',
+      'wie beslist dat',
+      'wie bepaalt dat'
+    ],
     texts: {
       title: 'PO-teller',
       subtitle: 'Hoe vaak we een product owner misten',
@@ -129,7 +153,15 @@ export const builtInTopics: TopicDefaults[] = [
         'Roadmap goedgekeurd door 3.000 echte accounts'
       ],
       trollNames: ['po_bot_9000', 'henk_productowner', 'scrum_ivan', 'stakeholder_4821', 'echte_agile_coach'],
-      buttonLabels: ['Geen PO', 'Alweer geen PO', 'Wie beslist dit?', 'PO? PO??', 'help', 'VACATURE PLAATSEN', 'ik ben nu de PO']
+      buttonLabels: [
+        'Geen PO',
+        'Alweer geen PO',
+        'Wie beslist dit?',
+        'PO? PO??',
+        'help',
+        'VACATURE PLAATSEN',
+        'ik ben nu de PO'
+      ]
     }
   },
   {
@@ -165,7 +197,15 @@ export const builtInTopics: TopicDefaults[] = [
         'Story points: ∞'
       ],
       trollNames: ['jira_bot_2023', 'ticket_ivan', 'henk_scrummaster', 'sprint_patriot', 'backlog_intern'],
-      buttonLabels: ['Backlog-ellende', 'Alweer de backlog', 'Nog een ticket', 'TICKETS TICKETS', 'help', 'ARCHIVEER ALLES', 'ik ben nu een ticket']
+      buttonLabels: [
+        'Backlog-ellende',
+        'Alweer de backlog',
+        'Nog een ticket',
+        'TICKETS TICKETS',
+        'help',
+        'ARCHIVEER ALLES',
+        'ik ben nu een ticket'
+      ]
     }
   }
 ]
@@ -186,7 +226,13 @@ export function genericTopic(id: string, name: string): TopicDefaults {
       hackedSubtitle: 'Всё под контролем 👍',
       marquee: `${upper} ${upper} ${upper} 🔥`,
       hackBanner: '☠ HACKED BY TROLL FARM ☠ ВЗЛОМАНО ☠',
-      quotes: ['Daar gaan we weer.', 'Hadden we dit niet al besproken?', 'Zet het maar op de lijst.', 'Volgende keer beter.', 'Dit is prima. 🔥'],
+      quotes: [
+        'Daar gaan we weer.',
+        'Hadden we dit niet al besproken?',
+        'Zet het maar op de lijst.',
+        'Volgende keer beter.',
+        'Dit is prima. 🔥'
+      ],
       trollQuotes: [...builtInTopics[0]!.texts.trollQuotes],
       trollNames: [...builtInTopics[0]!.texts.trollNames],
       buttonLabels: [`Daar is ${name} weer`, 'Alweer', 'Serieus?', 'help', 'MAAK HET STOPPEN']
@@ -196,10 +242,24 @@ export function genericTopic(id: string, name: string): TopicDefaults {
 
 // Iconen om uit te kiezen voor een onderwerp (Lucide)
 export const topicIcons = [
-  'i-lucide-bot', 'i-lucide-crown', 'i-lucide-list-todo', 'i-lucide-message-circle-warning',
-  'i-lucide-calendar-clock', 'i-lucide-bug', 'i-lucide-flame', 'i-lucide-coffee', 'i-lucide-clock',
-  'i-lucide-users', 'i-lucide-presentation', 'i-lucide-git-merge', 'i-lucide-server-crash',
-  'i-lucide-shield-alert', 'i-lucide-banknote', 'i-lucide-rocket', 'i-lucide-brain', 'i-lucide-skull'
+  'i-lucide-bot',
+  'i-lucide-crown',
+  'i-lucide-list-todo',
+  'i-lucide-message-circle-warning',
+  'i-lucide-calendar-clock',
+  'i-lucide-bug',
+  'i-lucide-flame',
+  'i-lucide-coffee',
+  'i-lucide-clock',
+  'i-lucide-users',
+  'i-lucide-presentation',
+  'i-lucide-git-merge',
+  'i-lucide-server-crash',
+  'i-lucide-shield-alert',
+  'i-lucide-banknote',
+  'i-lucide-rocket',
+  'i-lucide-brain',
+  'i-lucide-skull'
 ]
 
 export const MAX_TOPICS = 9 // sneltoetsen 1–9
@@ -207,8 +267,19 @@ export const MAX_TOPICS = 9 // sneltoetsen 1–9
 export function toRoman(n: number): string {
   if (n <= 0) return 'nulla'
   const map: [number, string][] = [
-    [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'],
-    [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']
+    [1000, 'M'],
+    [900, 'CM'],
+    [500, 'D'],
+    [400, 'CD'],
+    [100, 'C'],
+    [90, 'XC'],
+    [50, 'L'],
+    [40, 'XL'],
+    [10, 'X'],
+    [9, 'IX'],
+    [5, 'V'],
+    [4, 'IV'],
+    [1, 'I']
   ]
   let out = ''
   for (const [v, s] of map) {

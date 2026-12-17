@@ -84,14 +84,19 @@ describe('sanitizeSettings: eigen vloeken', () => {
   it('houdt geldige eigen vloeken en de verwijzingen ernaar per onderwerp', () => {
     const s = sanitizeSettings({
       customCurses: [
-        { id: 'c-sprint', name: 'Sprintplanning', at: 15, effects: [{ type: 'filter', filter: 'grayscale', amount: 0.9 }] },
+        {
+          id: 'c-sprint',
+          name: 'Sprintplanning',
+          at: 15,
+          effects: [{ type: 'filter', filter: 'grayscale', amount: 0.9 }]
+        },
         { id: 'BAD', name: 'x', effects: [] },
         { id: 'c-sprint', name: 'dubbel', effects: [] }
       ],
-      topics: [{ id: 'ai', curses: { 'c-sprint': { at: 5 }, 'c-onbekend': { at: 3 }, 'hacked': { enabled: false } } }]
+      topics: [{ id: 'ai', curses: { 'c-sprint': { at: 5 }, 'c-onbekend': { at: 3 }, hacked: { enabled: false } } }]
     })
     expect(s.customCurses.map(c => c.id)).toEqual(['c-sprint'])
-    expect(s.topics[0]!.curses).toEqual({ 'hacked': { enabled: false }, 'c-sprint': { at: 5 } })
+    expect(s.topics[0]!.curses).toEqual({ hacked: { enabled: false }, 'c-sprint': { at: 5 } })
 
     const ai = resolveTopic(s.topics[0]!, s.customCurses)
     const sprint = ai.curses.find(c => c.key === 'c-sprint')!

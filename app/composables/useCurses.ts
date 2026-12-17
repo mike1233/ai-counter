@@ -75,7 +75,7 @@ export function useCurses(topic: () => ResolvedTopic) {
   })
 
   // 0..1, groeit door tot 100 zodat alles geleidelijk erger wordt
-  const chaos = computed(() => safeMode.value ? 0 : Math.min(count.value / 100, 1))
+  const chaos = computed(() => (safeMode.value ? 0 : Math.min(count.value / 100, 1)))
 
   return { count, has, unlocked, next, progressToNext, chaos, customActive }
 }

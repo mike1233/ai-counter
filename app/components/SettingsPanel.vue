@@ -2,13 +2,35 @@
 const open = defineModel<boolean>('open', { default: false })
 
 const {
-  settings, resolved,
-  addTopic, removeTopic, moveTopic, setTopicName, setTopicIcon, setTopicEmoji, resetTopic, resetTopics,
-  addWord, removeWord, resetWords,
-  setCurse, resetCurses,
-  setText, setTextList, resetTexts,
-  addCustomCurse, duplicateCustomCurse, removeCustomCurse, addEffect, removeEffect,
-  setIntensity, setAppearance, resetIntensity, resetAppearance, resetMic, resetAll
+  settings,
+  resolved,
+  addTopic,
+  removeTopic,
+  moveTopic,
+  setTopicName,
+  setTopicIcon,
+  setTopicEmoji,
+  resetTopic,
+  resetTopics,
+  addWord,
+  removeWord,
+  resetWords,
+  setCurse,
+  resetCurses,
+  setText,
+  setTextList,
+  resetTexts,
+  addCustomCurse,
+  duplicateCustomCurse,
+  removeCustomCurse,
+  addEffect,
+  removeEffect,
+  setIntensity,
+  setAppearance,
+  resetIntensity,
+  resetAppearance,
+  resetMic,
+  resetAll
 } = useSettings()
 const { activeId, setCount } = useCounter()
 const colorMode = useColorMode()
@@ -44,10 +66,23 @@ const colorModeOptions = [
 ]
 // Alleen voor de kleurbolletjes in dit paneel
 const swatches: Record<PrimaryColor, string> = {
-  green: '#22c55e', emerald: '#10b981', teal: '#14b8a6', cyan: '#06b6d4', sky: '#0ea5e9',
-  blue: '#3b82f6', indigo: '#6366f1', violet: '#8b5cf6', purple: '#a855f7', fuchsia: '#d946ef',
-  pink: '#ec4899', rose: '#f43f5e', red: '#ef4444', orange: '#f97316', amber: '#f59e0b',
-  yellow: '#eab308', lime: '#84cc16'
+  green: '#22c55e',
+  emerald: '#10b981',
+  teal: '#14b8a6',
+  cyan: '#06b6d4',
+  sky: '#0ea5e9',
+  blue: '#3b82f6',
+  indigo: '#6366f1',
+  violet: '#8b5cf6',
+  purple: '#a855f7',
+  fuchsia: '#d946ef',
+  pink: '#ec4899',
+  rose: '#f43f5e',
+  red: '#ef4444',
+  orange: '#f97316',
+  amber: '#f59e0b',
+  yellow: '#eab308',
+  lime: '#84cc16'
 }
 
 // ---------- Onderwerpen ----------
@@ -69,7 +104,11 @@ function confirmRemoveTopic(topic: ResolvedTopic) {
 }
 
 function confirmResetTopics() {
-  if (confirm('Onderwerpen terug naar AI, Product owner en Backlog? Eigen onderwerpen en hun instellingen verdwijnen, tellers van AI/PO/Backlog blijven.')) {
+  if (
+    confirm(
+      'Onderwerpen terug naar AI, Product owner en Backlog? Eigen onderwerpen en hun instellingen verdwijnen, tellers van AI/PO/Backlog blijven.'
+    )
+  ) {
     resetTopics()
   }
 }
@@ -83,7 +122,9 @@ function loadEmojiDrafts() {
 // ---------- Vloeken ----------
 // Rijen in vaste volgorde, zodat ze niet verspringen terwijl je een drempel typt
 const curseRows = computed(() =>
-  curseCatalog(settings.value.customCurses).map(c => editTopic.value.curses.find(e => e.key === c.key)!).filter(Boolean)
+  curseCatalog(settings.value.customCurses)
+    .map(c => editTopic.value.curses.find(e => e.key === c.key)!)
+    .filter(Boolean)
 )
 const cursesChanged = computed(() => Object.keys(editTopic.value.config.curses).length > 0)
 
@@ -93,7 +134,7 @@ function onThreshold(key: string, value: number | null | undefined) {
   }
 }
 
-const intensityFields: { key: keyof Intensity, label: string, unit: string }[] = [
+const intensityFields: { key: keyof Intensity; label: string; unit: string }[] = [
   { key: 'rainMax', label: 'Maximaal aantal vallende emoji', unit: '' },
   { key: 'tiltMax', label: 'Maximale scheefstand van de teller', unit: '°' },
   { key: 'ascendSeconds', label: 'Ascensie: seconden per rondje', unit: 's' },
@@ -126,7 +167,7 @@ const testResults = computed(() => {
 })
 
 // ---------- Teksten ----------
-const stringFields: { key: TextStringKey, label: string }[] = [
+const stringFields: { key: TextStringKey; label: string }[] = [
   { key: 'title', label: 'Titel' },
   { key: 'subtitle', label: 'Ondertitel' },
   { key: 'marquee', label: 'Lichtkrant' },
@@ -134,7 +175,7 @@ const stringFields: { key: TextStringKey, label: string }[] = [
   { key: 'hackedSubtitle', label: 'Ondertitel bij de trollenfabriek' },
   { key: 'hackBanner', label: 'Hack-banner' }
 ]
-const listFields: { key: TextListKey, label: string, hint: string }[] = [
+const listFields: { key: TextListKey; label: string; hint: string }[] = [
   { key: 'quotes', label: 'Citaten in de meldingen', hint: 'Eén per regel, er wordt er willekeurig één gekozen.' },
   { key: 'buttonLabels', label: 'Knopteksten', hint: 'Eén per regel. Elke 15 klikken de volgende.' },
   { key: 'trollQuotes', label: 'Trollen-berichten', hint: 'Eén per regel, vanaf de trollenfabriek.' },
@@ -144,7 +185,10 @@ const listFields: { key: TextListKey, label: string, hint: string }[] = [
 // Lijsten bewerken we als tekst; pas opslaan bij verlaten van het veld,
 // anders verdwijnt een lege regel terwijl je nog aan het typen bent
 const listDrafts = reactive<Record<TextListKey, string>>({
-  quotes: '', buttonLabels: '', trollQuotes: '', trollNames: ''
+  quotes: '',
+  buttonLabels: '',
+  trollQuotes: '',
+  trollNames: ''
 })
 let draftsFor = ''
 function loadListDrafts() {
@@ -161,7 +205,7 @@ function commitAllLists() {
 const textsChanged = computed(() => Object.keys(editTopic.value.config.texts).length > 0)
 
 // Openen: beginnen bij het actieve onderwerp. Sluiten: openstaande lijsten opslaan.
-watch(open, (isOpen) => {
+watch(open, isOpen => {
   if (isOpen) {
     editId.value = activeId.value
     loadEmojiDrafts()
@@ -182,11 +226,12 @@ watch(() => topics.value.map(t => t.id + t.emoji.join('')).join(), loadEmojiDraf
 const preview = useCursePreview()
 const openCurse = ref<string | null>(null) // welke kaart is uitgeklapt
 
-const effectMenu = (curseId: string) => effectTypes.map(t => ({
-  label: t.label,
-  icon: t.icon,
-  onSelect: () => addEffect(curseId, t.value)
-}))
+const effectMenu = (curseId: string) =>
+  effectTypes.map(t => ({
+    label: t.label,
+    icon: t.icon,
+    onSelect: () => addEffect(curseId, t.value)
+  }))
 const effectInfo = (type: EffectType) => effectTypes.find(t => t.value === type)!
 
 function createCurse() {
@@ -216,19 +261,24 @@ function setRainEmoji(effect: Extract<CustomEffect, { type: 'rain' }>, value: st
 }
 
 // Paneel dicht = voorbeeld uit
-watch(open, (isOpen) => {
+watch(open, isOpen => {
   if (!isOpen) preview.value = null
 })
 
 function confirmClearTrophies() {
-  if (confirm('Alle trofeeën en de geschiedenis van tellingen wissen? Je tellers blijven staan. Trofeeën die je met je huidige standen al haalt, krijg je meteen terug.')) {
+  if (
+    confirm(
+      'Alle trofeeën en de geschiedenis van tellingen wissen? Je tellers blijven staan. Trofeeën die je met je huidige standen al haalt, krijg je meteen terug.'
+    )
+  ) {
     trophies.clearAll()
     toast.add({ title: 'Trofeeën gewist', icon: 'i-lucide-trophy', color: 'neutral', duration: 2000 })
   }
 }
 
 function confirmResetAll() {
-  if (confirm('Alle instellingen terug naar standaard, ook de onderwerpen? Tellers van AI/PO/Backlog blijven staan.')) resetAll()
+  if (confirm('Alle instellingen terug naar standaard, ook de onderwerpen? Tellers van AI/PO/Backlog blijven staan.'))
+    resetAll()
 }
 </script>
 
@@ -270,13 +320,7 @@ function confirmResetAll() {
                 label="Trofee-meldingen"
                 description="Laat een melding in beeld schuiven als je een trofee haalt."
               />
-              <UButton
-                icon="i-lucide-trophy"
-                color="error"
-                variant="soft"
-                size="sm"
-                @click="confirmClearTrophies"
-              >
+              <UButton icon="i-lucide-trophy" color="error" variant="soft" size="sm" @click="confirmClearTrophies">
                 Trofeeën wissen
               </UButton>
             </section>
@@ -285,9 +329,7 @@ function confirmResetAll() {
 
             <section class="space-y-4">
               <div class="flex items-center justify-between">
-                <h3 class="font-semibold">
-                  Uiterlijk
-                </h3>
+                <h3 class="font-semibold">Uiterlijk</h3>
                 <UButton
                   v-if="Object.keys(settings.appearance).length"
                   size="xs"
@@ -337,7 +379,7 @@ function confirmResetAll() {
                   :min="0.3"
                   :max="3"
                   :step="0.1"
-                  @update:model-value="(v) => setAppearance('counterScale', Number(v))"
+                  @update:model-value="v => setAppearance('counterScale', Number(v))"
                 />
               </UFormField>
             </section>
@@ -349,7 +391,9 @@ function confirmResetAll() {
           <div class="space-y-6">
             <div class="flex items-start justify-between gap-2">
               <p class="text-sm text-muted">
-                Elk onderwerp heeft een eigen teller, tabblad, woorden, teksten en vloeken. Volgorde = sneltoets 1–{{ MAX_TOPICS }}.
+                Elk onderwerp heeft een eigen teller, tabblad, woorden, teksten en vloeken. Volgorde = sneltoets 1–{{
+                  MAX_TOPICS
+                }}.
               </p>
               <UButton size="xs" variant="ghost" color="neutral" icon="i-lucide-rotate-ccw" @click="confirmResetTopics">
                 Standaard
@@ -357,11 +401,7 @@ function confirmResetAll() {
             </div>
 
             <ul class="space-y-3">
-              <li
-                v-for="(t, i) in topics"
-                :key="t.id"
-                class="space-y-2 rounded-lg border border-default p-3"
-              >
+              <li v-for="(t, i) in topics" :key="t.id" class="space-y-2 rounded-lg border border-default p-3">
                 <div class="flex items-center gap-2">
                   <UKbd>{{ i + 1 }}</UKbd>
                   <UPopover :content="{ align: 'start' }">
@@ -382,7 +422,10 @@ function confirmResetAll() {
                             size="lg"
                             square
                             :aria-label="icon.replace('i-lucide-', '')"
-                            @click="setTopicIcon(t.id, icon); close()"
+                            @click="
+                              setTopicIcon(t.id, icon);
+                              close()
+                            "
                           />
                         </UTooltip>
                       </div>
@@ -393,7 +436,7 @@ function confirmResetAll() {
                     class="flex-1"
                     aria-label="Naam"
                     autocomplete="off"
-                    @update:model-value="(v) => setTopicName(t.id, String(v ?? ''))"
+                    @update:model-value="v => setTopicName(t.id, String(v ?? ''))"
                   />
                   <UFieldGroup>
                     <UButton
@@ -452,14 +495,15 @@ function confirmResetAll() {
             </ul>
 
             <form v-if="topics.length < MAX_TOPICS" class="flex gap-2" @submit.prevent="submitTopic">
-              <UInput v-model="newTopicName" placeholder="Nieuw onderwerp, bijv. Meetings" class="flex-1" autocomplete="off" />
-              <UButton type="submit" icon="i-lucide-plus" :disabled="!newTopicName.trim()">
-                Toevoegen
-              </UButton>
+              <UInput
+                v-model="newTopicName"
+                placeholder="Nieuw onderwerp, bijv. Meetings"
+                class="flex-1"
+                autocomplete="off"
+              />
+              <UButton type="submit" icon="i-lucide-plus" :disabled="!newTopicName.trim()"> Toevoegen </UButton>
             </form>
-            <p v-else class="text-sm text-muted">
-              Maximaal {{ MAX_TOPICS }} onderwerpen.
-            </p>
+            <p v-else class="text-sm text-muted">Maximaal {{ MAX_TOPICS }} onderwerpen.</p>
           </div>
         </template>
 
@@ -472,9 +516,7 @@ function confirmResetAll() {
               </UFormField>
 
               <div class="flex items-start justify-between gap-2">
-                <p class="text-sm text-muted">
-                  Aan/uit en vanaf welke stand, voor {{ editTopic.name }}.
-                </p>
+                <p class="text-sm text-muted">Aan/uit en vanaf welke stand, voor {{ editTopic.name }}.</p>
                 <UButton
                   v-if="cursesChanged"
                   size="xs"
@@ -495,15 +537,14 @@ function confirmResetAll() {
                     @update:model-value="(v: boolean) => setCurse(editTopic.id, c.key, { enabled: v })"
                   />
                   <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-1.5 truncate text-sm" :class="{ 'text-dimmed line-through': !c.enabled }">
+                    <div
+                      class="flex items-center gap-1.5 truncate text-sm"
+                      :class="{ 'text-dimmed line-through': !c.enabled }"
+                    >
                       {{ c.name }}
-                      <UBadge v-if="c.custom" size="sm" variant="subtle" color="primary">
-                        eigen
-                      </UBadge>
+                      <UBadge v-if="c.custom" size="sm" variant="subtle" color="primary"> eigen </UBadge>
                     </div>
-                    <div v-if="c.at !== c.defaultAt" class="text-xs text-muted">
-                      standaard: {{ c.defaultAt }}
-                    </div>
+                    <div v-if="c.at !== c.defaultAt" class="text-xs text-muted">standaard: {{ c.defaultAt }}</div>
                   </div>
                   <UInputNumber
                     :model-value="c.at"
@@ -523,12 +564,8 @@ function confirmResetAll() {
             <section class="space-y-4">
               <div class="flex items-center justify-between">
                 <div>
-                  <h3 class="font-semibold">
-                    Hoe erg
-                  </h3>
-                  <p class="text-xs text-muted">
-                    Geldt voor alle onderwerpen.
-                  </p>
+                  <h3 class="font-semibold">Hoe erg</h3>
+                  <p class="text-xs text-muted">Geldt voor alle onderwerpen.</p>
                 </div>
                 <UButton
                   v-if="intensityChanged"
@@ -551,7 +588,7 @@ function confirmResetAll() {
                   :min="intensityLimits[f.key].min"
                   :max="intensityLimits[f.key].max"
                   :step="intensityLimits[f.key].step"
-                  @update:model-value="(v) => setIntensity(f.key, Number(v))"
+                  @update:model-value="v => setIntensity(f.key, Number(v))"
                 />
               </UFormField>
             </section>
@@ -562,8 +599,8 @@ function confirmResetAll() {
         <template #custom>
           <div class="space-y-4">
             <p class="text-sm text-muted">
-              Bouw je eigen vloek uit effecten. Hij komt bij alle onderwerpen op de vloekenladder;
-              aan/uit en drempel per onderwerp stel je in onder <strong>Vloeken</strong>.
+              Bouw je eigen vloek uit effecten. Hij komt bij alle onderwerpen op de vloekenladder; aan/uit en drempel
+              per onderwerp stel je in onder <strong>Vloeken</strong>.
             </p>
 
             <div
@@ -594,10 +631,24 @@ function confirmResetAll() {
                   />
                 </UTooltip>
                 <UTooltip text="Dupliceren">
-                  <UButton icon="i-lucide-copy" color="neutral" variant="ghost" size="sm" aria-label="Dupliceren" @click="copyCurse(c.id)" />
+                  <UButton
+                    icon="i-lucide-copy"
+                    color="neutral"
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Dupliceren"
+                    @click="copyCurse(c.id)"
+                  />
                 </UTooltip>
                 <UTooltip text="Verwijderen">
-                  <UButton icon="i-lucide-trash-2" color="error" variant="ghost" size="sm" aria-label="Verwijderen" @click="confirmRemoveCurse(c)" />
+                  <UButton
+                    icon="i-lucide-trash-2"
+                    color="error"
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Verwijderen"
+                    @click="confirmRemoveCurse(c)"
+                  />
                 </UTooltip>
               </div>
 
@@ -607,17 +658,20 @@ function confirmResetAll() {
                   <UInputNumber v-model="c.at" :min="1" :max="9999" class="w-32" />
                 </UFormField>
 
-                <div
-                  v-for="(e, i) in c.effects"
-                  :key="i"
-                  class="space-y-3 rounded-md bg-elevated/60 p-3"
-                >
+                <div v-for="(e, i) in c.effects" :key="i" class="space-y-3 rounded-md bg-elevated/60 p-3">
                   <div class="flex items-center justify-between">
                     <span class="flex items-center gap-1.5 text-sm font-medium">
                       <UIcon :name="effectInfo(e.type).icon" class="size-4" />
                       {{ effectInfo(e.type).label }}
                     </span>
-                    <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="xs" aria-label="Effect weghalen" @click="removeEffect(c.id, i)" />
+                    <UButton
+                      icon="i-lucide-x"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      aria-label="Effect weghalen"
+                      @click="removeEffect(c.id, i)"
+                    />
                   </div>
 
                   <!-- Filter -->
@@ -632,12 +686,20 @@ function confirmResetAll() {
                   <template v-else-if="e.type === 'background'">
                     <div class="flex flex-wrap items-center gap-3">
                       <label class="flex items-center gap-2 text-sm">
-                        <input v-model="e.color1" type="color" class="size-8 cursor-pointer rounded border border-default bg-transparent">
+                        <input
+                          v-model="e.color1"
+                          type="color"
+                          class="size-8 cursor-pointer rounded border border-default bg-transparent"
+                        />
                         Kleur
                       </label>
                       <UCheckbox v-model="e.gradient" label="Verloop" />
                       <label v-if="e.gradient" class="flex items-center gap-2 text-sm">
-                        <input v-model="e.color2" type="color" class="size-8 cursor-pointer rounded border border-default bg-transparent">
+                        <input
+                          v-model="e.color2"
+                          type="color"
+                          class="size-8 cursor-pointer rounded border border-default bg-transparent"
+                        />
                         Tweede kleur
                       </label>
                     </div>
@@ -665,7 +727,13 @@ function confirmResetAll() {
 
                   <!-- Zwevende tekst -->
                   <template v-else-if="e.type === 'float'">
-                    <UInput v-model="e.text" :maxlength="MAX_FLOAT_TEXT" placeholder="Tekst of emoji" class="w-full" autocomplete="off" />
+                    <UInput
+                      v-model="e.text"
+                      :maxlength="MAX_FLOAT_TEXT"
+                      placeholder="Tekst of emoji"
+                      class="w-full"
+                      autocomplete="off"
+                    />
                     <div class="grid grid-cols-2 gap-2">
                       <UFormField label="Plek">
                         <USelect v-model="e.position" :items="[...floatPositions]" class="w-full" />
@@ -695,14 +763,18 @@ function confirmResetAll() {
                     <UFormField label="Welke tekst">
                       <USelect v-model="e.target" :items="[...textTargets]" class="w-full" />
                     </UFormField>
-                    <UInput v-model="e.text" :maxlength="MAX_REPLACE_TEXT" placeholder="Nieuwe tekst" class="w-full" autocomplete="off" />
+                    <UInput
+                      v-model="e.text"
+                      :maxlength="MAX_REPLACE_TEXT"
+                      placeholder="Nieuwe tekst"
+                      class="w-full"
+                      autocomplete="off"
+                    />
                   </template>
                 </div>
 
                 <UDropdownMenu v-if="c.effects.length < MAX_EFFECTS" :items="effectMenu(c.id)">
-                  <UButton icon="i-lucide-plus" variant="soft" size="sm">
-                    Effect toevoegen
-                  </UButton>
+                  <UButton icon="i-lucide-plus" variant="soft" size="sm"> Effect toevoegen </UButton>
                 </UDropdownMenu>
                 <p v-if="!c.effects.length" class="text-sm text-warning">
                   Deze vloek doet nog niets: voeg een effect toe.
@@ -719,9 +791,7 @@ function confirmResetAll() {
             >
               Nieuwe vloek maken
             </UButton>
-            <p v-else class="text-sm text-muted">
-              Maximaal {{ MAX_CUSTOM_CURSES }} eigen vloeken.
-            </p>
+            <p v-else class="text-sm text-muted">Maximaal {{ MAX_CUSTOM_CURSES }} eigen vloeken.</p>
           </div>
         </template>
 
@@ -730,9 +800,7 @@ function confirmResetAll() {
           <div class="space-y-8">
             <section class="space-y-4">
               <div class="flex items-center justify-between">
-                <p class="text-sm text-muted">
-                  De microfoon luistert naar de woorden van alle onderwerpen tegelijk.
-                </p>
+                <p class="text-sm text-muted">De microfoon luistert naar de woorden van alle onderwerpen tegelijk.</p>
                 <UButton size="xs" variant="ghost" color="neutral" icon="i-lucide-rotate-ccw" @click="resetMic">
                   Standaard
                 </UButton>
@@ -753,9 +821,7 @@ function confirmResetAll() {
               </UFormField>
 
               <div class="flex items-center justify-between">
-                <p class="text-sm text-muted">
-                  Klik op een woord om het weg te halen.
-                </p>
+                <p class="text-sm text-muted">Klik op een woord om het weg te halen.</p>
                 <UButton
                   v-if="wordsChanged"
                   size="xs"
@@ -786,21 +852,28 @@ function confirmResetAll() {
               </p>
 
               <form class="flex gap-2" @submit.prevent="submitWord">
-                <UInput v-model="newWord" :placeholder="`Woord voor ${editTopic.name}`" class="flex-1" autocomplete="off" />
-                <UButton type="submit" icon="i-lucide-plus" :disabled="!newWord.trim()">
-                  Toevoegen
-                </UButton>
+                <UInput
+                  v-model="newWord"
+                  :placeholder="`Woord voor ${editTopic.name}`"
+                  class="flex-1"
+                  autocomplete="off"
+                />
+                <UButton type="submit" icon="i-lucide-plus" :disabled="!newWord.trim()"> Toevoegen </UButton>
               </form>
             </section>
 
             <section class="space-y-1">
-              <UInput v-model="testSentence" placeholder="Test een zin…" icon="i-lucide-flask-conical" class="w-full" autocomplete="off" />
+              <UInput
+                v-model="testSentence"
+                placeholder="Test een zin…"
+                icon="i-lucide-flask-conical"
+                class="w-full"
+                autocomplete="off"
+              />
               <p v-if="testResults" class="text-sm" :class="testResults.length ? 'text-success' : 'text-muted'">
-                <template v-if="!testResults.length">
-                  ✗ Dit telt bij geen enkel onderwerp
-                </template>
+                <template v-if="!testResults.length"> ✗ Dit telt bij geen enkel onderwerp </template>
                 <template v-else>
-                  ✓ Telt bij {{ testResults.map(r => r.hits > 1 ? `${r.name} (${r.hits}×)` : r.name).join(', ') }}
+                  ✓ Telt bij {{ testResults.map(r => (r.hits > 1 ? `${r.name} (${r.hits}×)` : r.name)).join(', ') }}
                 </template>
               </p>
             </section>
@@ -815,9 +888,7 @@ function confirmResetAll() {
             </UFormField>
 
             <div class="flex items-center justify-between">
-              <p class="text-sm text-muted">
-                Leeg laten = standaardtekst.
-              </p>
+              <p class="text-sm text-muted">Leeg laten = standaardtekst.</p>
               <UButton
                 v-if="textsChanged"
                 size="xs"
@@ -836,7 +907,7 @@ function confirmResetAll() {
                 :placeholder="editTopic.defaults.texts[f.key]"
                 class="w-full"
                 autocomplete="off"
-                @update:model-value="(v) => setText(editTopic.id, f.key, String(v ?? ''))"
+                @update:model-value="v => setText(editTopic.id, f.key, String(v ?? ''))"
               />
             </UFormField>
 

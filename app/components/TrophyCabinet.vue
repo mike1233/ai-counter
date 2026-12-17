@@ -12,7 +12,7 @@ const tierOrder: Tier[] = ['platinum', 'gold', 'silver', 'bronze']
 const rows = computed(() => {
   const ctx = context.value
   return achievements
-    .map((a) => {
+    .map(a => {
       const at = unlocked.value[a.id]
       const hidden = a.secret && !at
       const p = !at && a.progress ? a.progress(ctx) : null
@@ -42,7 +42,13 @@ const perTier = computed(() =>
 )
 
 const fmt = (t: number) =>
-  new Date(t).toLocaleString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  new Date(t).toLocaleString('nl-NL', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
 </script>
 
 <template>
@@ -64,9 +70,7 @@ const fmt = (t: number) =>
             <div class="flex gap-3">
               <div v-for="t in perTier" :key="t.tier.label" class="text-center" :title="t.tier.label">
                 <UIcon :name="t.tier.icon" class="size-5" :style="{ color: t.tier.color }" />
-                <div class="text-xs tabular-nums text-muted">
-                  {{ t.have }}/{{ t.of }}
-                </div>
+                <div class="text-xs tabular-nums text-muted">{{ t.have }}/{{ t.of }}</div>
               </div>
             </div>
           </div>
@@ -83,9 +87,11 @@ const fmt = (t: number) =>
           >
             <span
               class="flex size-11 shrink-0 items-center justify-center rounded-full"
-              :style="r.at
-                ? { background: `radial-gradient(circle at 30% 30%, ${r.tier.color}, ${r.tier.color}66)` }
-                : { border: `2px dashed ${r.tier.color}88` }"
+              :style="
+                r.at
+                  ? { background: `radial-gradient(circle at 30% 30%, ${r.tier.color}, ${r.tier.color}66)` }
+                  : { border: `2px dashed ${r.tier.color}88` }
+              "
             >
               <UIcon
                 :name="r.hidden ? 'i-lucide-lock' : r.tier.icon"
@@ -105,9 +111,7 @@ const fmt = (t: number) =>
               <p class="text-sm text-muted">
                 {{ r.hidden ? 'Geheime trofee. Blijf tellen…' : r.def.description }}
               </p>
-              <p v-if="r.at" class="text-xs text-dimmed">
-                Behaald {{ fmt(r.at) }}
-              </p>
+              <p v-if="r.at" class="text-xs text-dimmed">Behaald {{ fmt(r.at) }}</p>
               <div v-else-if="r.progress && !r.hidden" class="mt-1.5 flex items-center gap-2">
                 <UProgress :model-value="(r.progress.current / r.progress.target) * 100" size="xs" class="flex-1" />
                 <span class="text-xs tabular-nums text-muted">{{ r.progress.current }} / {{ r.progress.target }}</span>

@@ -3,7 +3,7 @@
 
 export type Tier = 'bronze' | 'silver' | 'gold' | 'platinum'
 
-export const tiers: Record<Tier, { label: string, points: number, color: string, icon: string }> = {
+export const tiers: Record<Tier, { label: string; points: number; color: string; icon: string }> = {
   bronze: { label: 'Brons', points: 15, color: '#cd7f32', icon: 'i-lucide-trophy' },
   silver: { label: 'Zilver', points: 30, color: '#b8c2cc', icon: 'i-lucide-trophy' },
   gold: { label: 'Goud', points: 90, color: '#f5c542', icon: 'i-lucide-trophy' },
@@ -23,7 +23,7 @@ export type FlagKey = 'undo' | 'transfer' | 'safeMode' | 'doubleHit' | 'resetRou
 
 export interface AchievementContext {
   counts: Record<string, number>
-  topics: { id: string, firstCurseAt: number | null, hackedAt: number | null }[]
+  topics: { id: string; firstCurseAt: number | null; hackedAt: number | null }[]
   history: CountEvent[] // oplopend op tijd
   flags: Partial<Record<FlagKey, number>>
   customCurseCount: number
@@ -100,7 +100,7 @@ export function maxWorkdaysInOneWeek(history: CountEvent[]): number {
 }
 
 const reached = (ctx: AchievementContext, pick: (t: AchievementContext['topics'][number]) => number | null) =>
-  ctx.topics.some((t) => {
+  ctx.topics.some(t => {
     const at = pick(t)
     return at !== null && (ctx.counts[t.id] ?? 0) >= at
   })
@@ -180,11 +180,11 @@ export const achievements: AchievementDef[] = [
     name: 'Allround frustratie',
     description: 'Elk onderwerp minstens één keer op dezelfde dag.',
     tier: 'silver',
-    check: (ctx) => {
+    check: ctx => {
       const ids = ctx.topics.map(t => t.id)
       return ids.length > 1 && maxTopicsInOneDay(ctx.history, ids) >= ids.length
     },
-    progress: (ctx) => {
+    progress: ctx => {
       const ids = ctx.topics.map(t => t.id)
       return { current: maxTopicsInOneDay(ctx.history, ids), target: ids.length }
     }
@@ -245,10 +245,11 @@ export const achievements: AchievementDef[] = [
     description: 'Geteld na 22:00. Ga slapen.',
     tier: 'silver',
     secret: true,
-    check: ctx => ctx.history.some((e) => {
-      const h = new Date(e.t).getHours()
-      return h >= 22 || h < 5
-    })
+    check: ctx =>
+      ctx.history.some(e => {
+        const h = new Date(e.t).getHours()
+        return h >= 22 || h < 5
+      })
   },
   {
     id: 'monday-morning',
@@ -256,10 +257,11 @@ export const achievements: AchievementDef[] = [
     description: 'Geteld op maandag vóór 10:00. De week begint goed.',
     tier: 'silver',
     secret: true,
-    check: ctx => ctx.history.some((e) => {
-      const d = new Date(e.t)
-      return d.getDay() === 1 && d.getHours() < 10
-    })
+    check: ctx =>
+      ctx.history.some(e => {
+        const d = new Date(e.t)
+        return d.getDay() === 1 && d.getHours() < 10
+      })
   },
   {
     id: 'reset-roulette',

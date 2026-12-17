@@ -39,9 +39,11 @@ describe('trofeeën op basis van tellers', () => {
 describe('trofeeën op basis van tijd', () => {
   it('10 tellingen in 9 minuten op maandagochtend, verdeeld over de onderwerpen', () => {
     const burst = Array.from({ length: 10 }, (_, i) =>
-      ev(monday9 + i * 60_000, ['ai', 'po', 'backlog'][i % 3], i === 4 ? 'mic' : 'click'))
-    expect(ids({ history: burst, counts: { ai: 4, po: 3, backlog: 3 } }))
-      .toEqual(expect.arrayContaining(['first-mic', 'all-round', 'meeting-from-hell', 'monday-morning']))
+      ev(monday9 + i * 60_000, ['ai', 'po', 'backlog'][i % 3], i === 4 ? 'mic' : 'click')
+    )
+    expect(ids({ history: burst, counts: { ai: 4, po: 3, backlog: 3 } })).toEqual(
+      expect.arrayContaining(['first-mic', 'all-round', 'meeting-from-hell', 'monday-morning'])
+    )
   })
 
   it('maxInWindow', () => {
@@ -70,10 +72,12 @@ describe('trofeeën op basis van tijd', () => {
 
 describe('trofeeën op basis van gebeurtenissen', () => {
   it('alle eenmalige gebeurtenissen', () => {
-    expect(ids({
-      flags: { undo: 1, transfer: 1, safeMode: 1, doubleHit: 1, resetRoulette: 1 },
-      customCurseCount: 1
-    })).toEqual(['undo', 'transfer', 'curse-maker', 'safe-mode', 'double-hit', 'reset-roulette'])
+    expect(
+      ids({
+        flags: { undo: 1, transfer: 1, safeMode: 1, doubleHit: 1, resetRoulette: 1 },
+        customCurseCount: 1
+      })
+    ).toEqual(['undo', 'transfer', 'curse-maker', 'safe-mode', 'double-hit', 'reset-roulette'])
   })
 })
 
@@ -92,7 +96,7 @@ describe('platina', () => {
 
 describe('sanitizeUnlocked', () => {
   it('alleen bekende ids met een geldige datum', () => {
-    expect(sanitizeUnlocked({ 'nice': 123, 'bestaatniet': 5, 'ascension': 'x', 'first-count': -1 })).toEqual({ nice: 123 })
+    expect(sanitizeUnlocked({ nice: 123, bestaatniet: 5, ascension: 'x', 'first-count': -1 })).toEqual({ nice: 123 })
     expect(sanitizeUnlocked(null)).toEqual({})
   })
 })

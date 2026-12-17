@@ -1,21 +1,39 @@
 import { describe, expect, it } from 'vitest'
-import { filterCss, newEffect, sanitizeCustomCurse, sanitizeEffect, splitEmoji, effectTypes } from '../app/utils/customCurses'
+import {
+  filterCss,
+  newEffect,
+  sanitizeCustomCurse,
+  sanitizeEffect,
+  splitEmoji,
+  effectTypes
+} from '../app/utils/customCurses'
 
 describe('sanitizeEffect: gedeelde codes kunnen niets geks injecteren', () => {
   it('onbekend filter valt terug op standaard en sterkte wordt begrensd', () => {
-    expect(sanitizeEffect({ type: 'filter', filter: 'url(https://evil)', amount: 99 }))
-      .toEqual({ type: 'filter', filter: 'grayscale', amount: 1 })
+    expect(sanitizeEffect({ type: 'filter', filter: 'url(https://evil)', amount: 99 })).toEqual({
+      type: 'filter',
+      filter: 'grayscale',
+      amount: 1
+    })
   })
 
   it('alleen echte hex-kleuren', () => {
-    expect(sanitizeEffect({ type: 'background', color1: 'red; background: url(x)', color2: '#00FF00', gradient: true }))
-      .toEqual({ type: 'background', color1: '#ff4d4d', color2: '#00ff00', gradient: true })
+    expect(
+      sanitizeEffect({ type: 'background', color1: 'red; background: url(x)', color2: '#00FF00', gradient: true })
+    ).toEqual({ type: 'background', color1: '#ff4d4d', color2: '#00ff00', gradient: true })
   })
 
   it('onbekend lettertype en animatie vallen terug op standaard', () => {
-    expect(sanitizeEffect({ type: 'font', font: 'Arial; } body { display:none' })).toEqual({ type: 'font', font: 'impact' })
-    expect(sanitizeEffect({ type: 'animation', target: 'body', animation: 'evil', seconds: 0 }))
-      .toEqual({ type: 'animation', target: 'counter', animation: 'bounce', seconds: 0.2 })
+    expect(sanitizeEffect({ type: 'font', font: 'Arial; } body { display:none' })).toEqual({
+      type: 'font',
+      font: 'impact'
+    })
+    expect(sanitizeEffect({ type: 'animation', target: 'body', animation: 'evil', seconds: 0 })).toEqual({
+      type: 'animation',
+      target: 'counter',
+      animation: 'bounce',
+      seconds: 0.2
+    })
   })
 
   it('gooit onbekende types en lege teksten weg', () => {
@@ -41,12 +59,20 @@ describe('sanitizeEffect: gedeelde codes kunnen niets geks injecteren', () => {
 describe('sanitizeCustomCurse', () => {
   it('weigert ongeldige ids, geeft lege naam een naam en begrenst de drempel', () => {
     expect(sanitizeCustomCurse({ id: 'BAD', name: 'x', effects: [] })).toBeNull()
-    expect(sanitizeCustomCurse({ id: 'c-a', name: '', at: -3, effects: [] }))
-      .toEqual({ id: 'c-a', name: 'Naamloze vloek', at: 1, effects: [] })
+    expect(sanitizeCustomCurse({ id: 'c-a', name: '', at: -3, effects: [] })).toEqual({
+      id: 'c-a',
+      name: 'Naamloze vloek',
+      at: 1,
+      effects: []
+    })
   })
 
   it('maximaal 8 effecten', () => {
-    const c = sanitizeCustomCurse({ id: 'c-a', name: 'x', effects: Array.from({ length: 20 }, () => newEffect('font')) })
+    const c = sanitizeCustomCurse({
+      id: 'c-a',
+      name: 'x',
+      effects: Array.from({ length: 20 }, () => newEffect('font'))
+    })
     expect(c?.effects).toHaveLength(8)
   })
 })

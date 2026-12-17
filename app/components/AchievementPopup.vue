@@ -61,10 +61,14 @@ const tier = computed(() => (current.value ? tiers[current.value.tier] : null))
 
 <style scoped>
 .trophy-enter-active {
-  transition: transform 0.45s cubic-bezier(0.2, 1.4, 0.4, 1), opacity 0.3s;
+  transition:
+    transform 0.45s cubic-bezier(0.2, 1.4, 0.4, 1),
+    opacity 0.3s;
 }
 .trophy-leave-active {
-  transition: transform 0.3s ease-in, opacity 0.3s;
+  transition:
+    transform 0.3s ease-in,
+    opacity 0.3s;
 }
 .trophy-enter-from,
 .trophy-leave-to {
@@ -75,8 +79,14 @@ const tier = computed(() => (current.value ? tiers[current.value.tier] : null))
   animation: trophy-pop 0.7s 0.2s ease-out;
 }
 @keyframes trophy-pop {
-  0% { transform: scale(0.6) rotate(-20deg); }
-  60% { transform: scale(1.2) rotate(8deg); }
-  100% { transform: scale(1) rotate(0); }
+  0% {
+    transform: scale(0.6) rotate(-20deg);
+  }
+  60% {
+    transform: scale(1.2) rotate(8deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
 }
 </style>

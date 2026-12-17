@@ -20,7 +20,7 @@ watchEffect(() => {
   appConfig.ui.colors.primary = resolved.value.appearance.primary
 })
 
-const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!
+const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!
 
 // Tabblad even laten oplichten als er op de achtergrond geteld wordt
 const flashing = ref(new Set<string>())
@@ -97,7 +97,11 @@ function undo() {
 }
 
 function reset() {
-  if (confirm(`${activeTopic.value.name} resetten naar 0? De vloeken van dit onderwerp verdwijnen (voorlopig). Je trofeeën blijven.`)) {
+  if (
+    confirm(
+      `${activeTopic.value.name} resetten naar 0? De vloeken van dit onderwerp verdwijnen (voorlopig). Je trofeeën blijven.`
+    )
+  ) {
     if (count.value > 50) trophies.flag('resetRoulette')
     setCount(activeTopic.value.id, 0)
   }
@@ -120,7 +124,8 @@ const mic = useAiListener((topicId, heard) => {
 // Spatie of A: actief onderwerp. 1–9: direct bij dat onderwerp, zonder te wisselen.
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)
-const modalOpen = () => transferOpen.value || settingsOpen.value || trophiesOpen.value || !!document.querySelector('[role="dialog"]')
+const modalOpen = () =>
+  transferOpen.value || settingsOpen.value || trophiesOpen.value || !!document.querySelector('[role="dialog"]')
 const shortcutsOn = computed(() => settings.value.behavior.shortcuts)
 const lastShortcut = computed(() => Math.min(topics.value.length, MAX_TOPICS))
 
@@ -162,14 +167,14 @@ const tabItems = computed(() =>
     icon: t.icon,
     badge: {
       label: String(countOf(t.id)),
-      color: flashing.value.has(t.id) ? 'error' as const : 'neutral' as const,
-      variant: flashing.value.has(t.id) ? 'solid' as const : 'subtle' as const,
+      color: flashing.value.has(t.id) ? ('error' as const) : ('neutral' as const),
+      variant: flashing.value.has(t.id) ? ('solid' as const) : ('subtle' as const),
       class: flashing.value.has(t.id) ? 'tab-flash' : undefined
     }
   }))
 )
 
-const display = computed(() => has('roman') ? toRoman(count.value) : String(count.value))
+const display = computed(() => (has('roman') ? toRoman(count.value) : String(count.value)))
 
 // ---------- Eigen vloeken ----------
 // Alle effecten van de actieve eigen vloeken samengevoegd; bij botsingen wint de laatst ontgrendelde
@@ -187,15 +192,29 @@ const fx = computed(() => {
   for (const c of customActive.value) {
     for (const e of c.effects) {
       switch (e.type) {
-        case 'filter': out.filters.push(filterCss(e)); break
-        case 'background': out.background = e.gradient ? `linear-gradient(135deg, ${e.color1}, ${e.color2})` : e.color1; break
-        case 'font': out.font = fontCss(e.font); break
-        case 'animation':
-          out.anim[e.target].push(`custom-${e.animation} ${e.seconds}s ${e.animation === 'spin' ? 'linear' : 'ease-in-out'} infinite`)
+        case 'filter':
+          out.filters.push(filterCss(e))
           break
-        case 'float': out.floats.push(e); break
-        case 'rain': out.rain.push(e.emoji); break
-        case 'text': out.text[e.target] = e.text; break
+        case 'background':
+          out.background = e.gradient ? `linear-gradient(135deg, ${e.color1}, ${e.color2})` : e.color1
+          break
+        case 'font':
+          out.font = fontCss(e.font)
+          break
+        case 'animation':
+          out.anim[e.target].push(
+            `custom-${e.animation} ${e.seconds}s ${e.animation === 'spin' ? 'linear' : 'ease-in-out'} infinite`
+          )
+          break
+        case 'float':
+          out.floats.push(e)
+          break
+        case 'rain':
+          out.rain.push(e.emoji)
+          break
+        case 'text':
+          out.text[e.target] = e.text
+          break
       }
     }
   }
@@ -212,10 +231,14 @@ const floatClasses: Record<FloatPosition, string> = {
   br: 'bottom-32 right-6'
 }
 const floatAnimation = (e: FloatEffect) =>
-  e.animation === 'none' ? undefined : `custom-${e.animation} ${e.animation === 'spin' ? '4s linear' : '1.2s ease-in-out'} infinite`
+  e.animation === 'none'
+    ? undefined
+    : `custom-${e.animation} ${e.animation === 'spin' ? '4s linear' : '1.2s ease-in-out'} infinite`
 
 const titleText = computed(() => fx.value.text.title ?? (has('hacked') ? texts.value.hackedTitle : texts.value.title))
-const subtitleText = computed(() => fx.value.text.subtitle ?? (has('hacked') ? texts.value.hackedSubtitle : texts.value.subtitle))
+const subtitleText = computed(
+  () => fx.value.text.subtitle ?? (has('hacked') ? texts.value.hackedSubtitle : texts.value.subtitle)
+)
 
 const buttonLabel = computed(() => {
   if (fx.value.text.button) return fx.value.text.button
@@ -236,9 +259,12 @@ const rootClasses = computed(() => ({
 }))
 
 // Cursor wordt de eerste emoji van het onderwerp
-const emojiCursor = computed(() => `url("data:image/svg+xml;utf8,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><text y="26" font-size="26">${activeTopic.value.emoji[0] ?? '🤖'}</text></svg>`
-)}") 16 16, auto`)
+const emojiCursor = computed(
+  () =>
+    `url("data:image/svg+xml;utf8,${encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><text y="26" font-size="26">${activeTopic.value.emoji[0] ?? '🤖'}</text></svg>`
+    )}") 16 16, auto`
+)
 
 const rootStyle = computed(() => ({
   cursor: has('cursor') ? emojiCursor.value : undefined,
@@ -286,122 +312,114 @@ const drops = computed(() => {
       :style="rootStyle"
     >
       <div :style="fx.filters.length ? { filter: fx.filters.join(' ') } : undefined">
-      <!-- Lichtkrant -->
-      <div v-if="has('marquee')" class="marquee bg-yellow-300 text-black font-black py-1 overflow-hidden whitespace-nowrap">
-        <span>{{ marqueeText }}</span>
-      </div>
-
-      <!-- Gehackt -->
-      <template v-if="has('hacked')">
-        <div class="hacked-banner relative z-20 bg-black py-2 font-mono text-sm font-bold text-green-400">
-          {{ texts.hackBanner }}
-        </div>
-        <div class="scanlines pointer-events-none fixed inset-0 z-30" />
-      </template>
-
-      <!-- Emoji-regen -->
-      <div v-if="drops.length" class="pointer-events-none absolute inset-0 overflow-hidden">
-        <span
-          v-for="(d, i) in drops"
-          :key="i"
-          class="drop absolute -top-10"
-          :style="{ left: d.left, animationDuration: d.duration, animationDelay: d.delay, fontSize: d.size }"
-        >{{ d.emoji }}</span>
-      </div>
-
-      <div v-if="has('nice')" class="nice absolute top-16 right-8 text-4xl font-black text-pink-500">
-        nice
-      </div>
-
-      <!-- Zwevende teksten van eigen vloeken -->
-      <div
-        v-for="(f, i) in fx.floats"
-        :key="`float-${i}`"
-        class="pointer-events-none absolute z-20 max-w-[80vw] font-black"
-        :class="floatClasses[f.position]"
-        :style="{ fontSize: `${f.size}rem` }"
-      >
-        <span class="inline-block" :style="{ animation: floatAnimation(f) }">{{ f.text }}</span>
-      </div>
-
-      <div
-        :class="{ 'curse-ascend': has('ascend') }"
-        :style="has('ascend') ? { animationDuration: `${intensity.ascendSeconds}s` } : undefined"
-      >
-        <div :style="animStyle('page')">
-        <main
-          class="relative z-10 mx-auto flex max-w-2xl flex-col items-center gap-8 px-6 py-10 text-center"
-          :class="{ 'curse-wobble': has('wobble') }"
+        <!-- Lichtkrant -->
+        <div
+          v-if="has('marquee')"
+          class="marquee bg-yellow-300 text-black font-black py-1 overflow-hidden whitespace-nowrap"
         >
-          <div :style="animStyle('title')">
-            <h1 class="text-4xl font-bold" :class="{ 'curse-flip': has('flip') }">
-              {{ titleText }}
-            </h1>
-            <p class="mt-2 text-muted" :class="{ 'curse-mirror': has('mirror') }">
-              {{ subtitleText }}
-            </p>
-          </div>
-
-          <div :style="animStyle('counter')">
-            <div
-              class="counter font-black tabular-nums leading-none transition-transform duration-500"
-              :class="{ 'curse-glitch': has('glitch') }"
-              :style="counterStyle"
-            >
-              {{ display }}
-            </div>
-          </div>
-
-          <div :style="animStyle('button')">
-          <div :class="{ 'curse-jitter': has('jitter') }">
-            <UButton
-              size="xl"
-              color="primary"
-              :icon="activeTopic.icon"
-              class="px-8 py-4 text-xl"
-              @click="increment()"
-            >
-              {{ buttonLabel }}
-            </UButton>
-          </div>
-          </div>
-
-          <div class="w-full max-w-sm space-y-2">
-            <p v-if="safeMode" class="text-sm text-muted">
-              <UIcon name="i-lucide-shield-check" class="align-middle text-success" />
-              Kantoorveilige modus: vloeken staan uit
-            </p>
-            <template v-else-if="next">
-              <p class="text-sm text-muted">
-                Volgende vloek bij {{ next.at }}
-              </p>
-              <UProgress :model-value="progressToNext" color="error" />
-            </template>
-            <p v-else-if="unlocked.length" class="text-sm font-bold text-error">
-              Er is geen redding meer.
-            </p>
-          </div>
-
-          <div v-if="unlocked.length" class="flex flex-wrap justify-center gap-2">
-            <UBadge
-              v-for="c in unlocked"
-              :key="c.key"
-              color="error"
-              variant="subtle"
-              icon="i-lucide-skull"
-            >
-              {{ c.name }}
-            </UBadge>
-          </div>
-
-          <p v-if="shortcutsOn" class="text-xs text-dimmed">
-            Tip: spatiebalk of <UKbd>A</UKbd> telt bij dit onderwerp<template v-if="topics.length > 1">
-              , <UKbd>1</UKbd>–<UKbd>{{ lastShortcut }}</UKbd> direct bij een onderwerp
-            </template>
-          </p>
-        </main>
+          <span>{{ marqueeText }}</span>
         </div>
-      </div>
+
+        <!-- Gehackt -->
+        <template v-if="has('hacked')">
+          <div class="hacked-banner relative z-20 bg-black py-2 font-mono text-sm font-bold text-green-400">
+            {{ texts.hackBanner }}
+          </div>
+          <div class="scanlines pointer-events-none fixed inset-0 z-30" />
+        </template>
+
+        <!-- Emoji-regen -->
+        <div v-if="drops.length" class="pointer-events-none absolute inset-0 overflow-hidden">
+          <span
+            v-for="(d, i) in drops"
+            :key="i"
+            class="drop absolute -top-10"
+            :style="{ left: d.left, animationDuration: d.duration, animationDelay: d.delay, fontSize: d.size }"
+            >{{ d.emoji }}</span
+          >
+        </div>
+
+        <div v-if="has('nice')" class="nice absolute top-16 right-8 text-4xl font-black text-pink-500">nice</div>
+
+        <!-- Zwevende teksten van eigen vloeken -->
+        <div
+          v-for="(f, i) in fx.floats"
+          :key="`float-${i}`"
+          class="pointer-events-none absolute z-20 max-w-[80vw] font-black"
+          :class="floatClasses[f.position]"
+          :style="{ fontSize: `${f.size}rem` }"
+        >
+          <span class="inline-block" :style="{ animation: floatAnimation(f) }">{{ f.text }}</span>
+        </div>
+
+        <div
+          :class="{ 'curse-ascend': has('ascend') }"
+          :style="has('ascend') ? { animationDuration: `${intensity.ascendSeconds}s` } : undefined"
+        >
+          <div :style="animStyle('page')">
+            <main
+              class="relative z-10 mx-auto flex max-w-2xl flex-col items-center gap-8 px-6 py-10 text-center"
+              :class="{ 'curse-wobble': has('wobble') }"
+            >
+              <div :style="animStyle('title')">
+                <h1 class="text-4xl font-bold" :class="{ 'curse-flip': has('flip') }">
+                  {{ titleText }}
+                </h1>
+                <p class="mt-2 text-muted" :class="{ 'curse-mirror': has('mirror') }">
+                  {{ subtitleText }}
+                </p>
+              </div>
+
+              <div :style="animStyle('counter')">
+                <div
+                  class="counter font-black tabular-nums leading-none transition-transform duration-500"
+                  :class="{ 'curse-glitch': has('glitch') }"
+                  :style="counterStyle"
+                >
+                  {{ display }}
+                </div>
+              </div>
+
+              <div :style="animStyle('button')">
+                <div :class="{ 'curse-jitter': has('jitter') }">
+                  <UButton
+                    size="xl"
+                    color="primary"
+                    :icon="activeTopic.icon"
+                    class="px-8 py-4 text-xl"
+                    @click="increment()"
+                  >
+                    {{ buttonLabel }}
+                  </UButton>
+                </div>
+              </div>
+
+              <div class="w-full max-w-sm space-y-2">
+                <p v-if="safeMode" class="text-sm text-muted">
+                  <UIcon name="i-lucide-shield-check" class="align-middle text-success" />
+                  Kantoorveilige modus: vloeken staan uit
+                </p>
+                <template v-else-if="next">
+                  <p class="text-sm text-muted">Volgende vloek bij {{ next.at }}</p>
+                  <UProgress :model-value="progressToNext" color="error" />
+                </template>
+                <p v-else-if="unlocked.length" class="text-sm font-bold text-error">Er is geen redding meer.</p>
+              </div>
+
+              <div v-if="unlocked.length" class="flex flex-wrap justify-center gap-2">
+                <UBadge v-for="c in unlocked" :key="c.key" color="error" variant="subtle" icon="i-lucide-skull">
+                  {{ c.name }}
+                </UBadge>
+              </div>
+
+              <p v-if="shortcutsOn" class="text-xs text-dimmed">
+                Tip: spatiebalk of <UKbd>A</UKbd> telt bij dit onderwerp<template v-if="topics.length > 1">
+                  , <UKbd>1</UKbd>–<UKbd>{{ lastShortcut }}</UKbd> direct bij een onderwerp
+                </template>
+              </p>
+            </main>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -440,8 +458,16 @@ const drops = computed(() => {
         </template>
       </div>
 
-      <div class="pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl border border-default bg-default/90 p-1.5 shadow-lg backdrop-blur">
-        <UTooltip :text="mic.supported.value ? 'Taal en woorden: Instellingen → Microfoon' : 'Werkt niet in deze browser, gebruik Chrome, Edge of Safari'">
+      <div
+        class="pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl border border-default bg-default/90 p-1.5 shadow-lg backdrop-blur"
+      >
+        <UTooltip
+          :text="
+            mic.supported.value
+              ? 'Taal en woorden: Instellingen → Microfoon'
+              : 'Werkt niet in deze browser, gebruik Chrome, Edge of Safari'
+          "
+        >
           <UButton
             :icon="mic.listening.value ? 'i-lucide-mic' : 'i-lucide-mic-off'"
             :color="mic.listening.value ? 'error' : 'neutral'"
@@ -454,12 +480,8 @@ const drops = computed(() => {
           </UButton>
         </UTooltip>
         <USeparator orientation="vertical" class="h-6" />
-        <UButton variant="ghost" color="neutral" icon="i-lucide-undo-2" @click="undo">
-          -1
-        </UButton>
-        <UButton variant="ghost" color="neutral" icon="i-lucide-rotate-ccw" @click="reset">
-          Reset
-        </UButton>
+        <UButton variant="ghost" color="neutral" icon="i-lucide-undo-2" @click="undo"> -1 </UButton>
+        <UButton variant="ghost" color="neutral" icon="i-lucide-rotate-ccw" @click="reset"> Reset </UButton>
         <UButton variant="ghost" color="neutral" icon="i-lucide-qr-code" @click="transferOpen = true">
           Overzetten
         </UButton>
@@ -517,7 +539,9 @@ const drops = computed(() => {
   animation: disco 3s linear infinite;
 }
 @keyframes disco {
-  to { filter: hue-rotate(360deg); }
+  to {
+    filter: hue-rotate(360deg);
+  }
 }
 
 .marquee span {
@@ -526,7 +550,9 @@ const drops = computed(() => {
   animation: marquee 12s linear infinite;
 }
 @keyframes marquee {
-  to { transform: translateX(-100%); }
+  to {
+    transform: translateX(-100%);
+  }
 }
 
 .drop {
@@ -535,25 +561,40 @@ const drops = computed(() => {
   animation-iteration-count: infinite;
 }
 @keyframes fall {
-  to { transform: translateY(110vh) rotate(720deg); }
+  to {
+    transform: translateY(110vh) rotate(720deg);
+  }
 }
 
 .curse-jitter {
   animation: jitter 0.15s steps(2) infinite;
 }
 @keyframes jitter {
-  0% { transform: translate(0, 0) rotate(0); }
-  25% { transform: translate(2px, -1px) rotate(1deg); }
-  50% { transform: translate(-2px, 1px) rotate(-1deg); }
-  75% { transform: translate(1px, 2px) rotate(0.5deg); }
+  0% {
+    transform: translate(0, 0) rotate(0);
+  }
+  25% {
+    transform: translate(2px, -1px) rotate(1deg);
+  }
+  50% {
+    transform: translate(-2px, 1px) rotate(-1deg);
+  }
+  75% {
+    transform: translate(1px, 2px) rotate(0.5deg);
+  }
 }
 
 .curse-wobble {
   animation: wobble 4s ease-in-out infinite;
 }
 @keyframes wobble {
-  0%, 100% { transform: rotate(-1.5deg) skewX(-2deg); }
-  50% { transform: rotate(1.5deg) skewX(2deg); }
+  0%,
+  100% {
+    transform: rotate(-1.5deg) skewX(-2deg);
+  }
+  50% {
+    transform: rotate(1.5deg) skewX(2deg);
+  }
 }
 
 .curse-mirror {
@@ -565,12 +606,23 @@ const drops = computed(() => {
 }
 
 .curse-glitch {
-  text-shadow: -4px 0 rgb(255 0 80 / 0.8), 4px 0 rgb(0 220 255 / 0.8);
+  text-shadow:
+    -4px 0 rgb(255 0 80 / 0.8),
+    4px 0 rgb(0 220 255 / 0.8);
   animation: glitch 1.2s steps(1) infinite;
 }
 @keyframes glitch {
-  0%, 100% { text-shadow: -4px 0 rgb(255 0 80 / 0.8), 4px 0 rgb(0 220 255 / 0.8); }
-  50% { text-shadow: 4px 2px rgb(255 0 80 / 0.8), -4px -2px rgb(0 220 255 / 0.8); }
+  0%,
+  100% {
+    text-shadow:
+      -4px 0 rgb(255 0 80 / 0.8),
+      4px 0 rgb(0 220 255 / 0.8);
+  }
+  50% {
+    text-shadow:
+      4px 2px rgb(255 0 80 / 0.8),
+      -4px -2px rgb(0 220 255 / 0.8);
+  }
 }
 
 .curse-hacked {
@@ -587,60 +639,115 @@ const drops = computed(() => {
   animation: blink 0.8s steps(1) infinite;
 }
 @keyframes blink {
-  50% { color: #ef4444; }
+  50% {
+    color: #ef4444;
+  }
 }
 
 .scanlines {
-  background: repeating-linear-gradient(
-    to bottom,
-    rgb(0 255 70 / 0.06) 0 2px,
-    transparent 2px 4px
-  );
+  background: repeating-linear-gradient(to bottom, rgb(0 255 70 / 0.06) 0 2px, transparent 2px 4px);
   animation: flicker 0.2s steps(2) infinite;
 }
 @keyframes flicker {
-  50% { opacity: 0.6; }
+  50% {
+    opacity: 0.6;
+  }
 }
 
 /* Animaties voor eigen vloeken */
-@keyframes custom-spin { to { transform: rotate(360deg); } }
-@keyframes custom-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-25%); } }
-@keyframes custom-shake {
-  0%, 100% { transform: translate(0, 0) rotate(0); }
-  25% { transform: translate(-4px, 2px) rotate(-2deg); }
-  50% { transform: translate(4px, -2px) rotate(2deg); }
-  75% { transform: translate(-2px, -3px) rotate(-1deg); }
+@keyframes custom-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
-@keyframes custom-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
-@keyframes custom-sway { 0%, 100% { transform: translateX(-12%) rotate(-4deg); } 50% { transform: translateX(12%) rotate(4deg); } }
-@keyframes custom-flip { 0%, 100% { transform: perspective(600px) rotateX(0); } 50% { transform: perspective(600px) rotateX(180deg); } }
+@keyframes custom-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-25%);
+  }
+}
+@keyframes custom-shake {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0);
+  }
+  25% {
+    transform: translate(-4px, 2px) rotate(-2deg);
+  }
+  50% {
+    transform: translate(4px, -2px) rotate(2deg);
+  }
+  75% {
+    transform: translate(-2px, -3px) rotate(-1deg);
+  }
+}
+@keyframes custom-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.25);
+  }
+}
+@keyframes custom-sway {
+  0%,
+  100% {
+    transform: translateX(-12%) rotate(-4deg);
+  }
+  50% {
+    transform: translateX(12%) rotate(4deg);
+  }
+}
+@keyframes custom-flip {
+  0%,
+  100% {
+    transform: perspective(600px) rotateX(0);
+  }
+  50% {
+    transform: perspective(600px) rotateX(180deg);
+  }
+}
 
 .tab-flash {
   animation: tab-flash 0.4s ease-in-out 3;
 }
 @keyframes tab-flash {
-  50% { transform: scale(1.35); }
+  50% {
+    transform: scale(1.35);
+  }
 }
 
 .mic-live {
   animation: mic-pulse 1.5s ease-out infinite;
 }
 @keyframes mic-pulse {
-  0% { box-shadow: 0 0 0 0 rgb(239 68 68 / 0.6); }
-  100% { box-shadow: 0 0 0 14px rgb(239 68 68 / 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgb(239 68 68 / 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgb(239 68 68 / 0);
+  }
 }
 
 .nice {
   animation: nice 1s ease-in-out infinite alternate;
 }
 @keyframes nice {
-  to { transform: scale(1.3) rotate(-10deg); }
+  to {
+    transform: scale(1.3) rotate(-10deg);
+  }
 }
 
 .curse-ascend {
   animation: ascend 40s linear infinite;
 }
 @keyframes ascend {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>

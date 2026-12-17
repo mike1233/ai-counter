@@ -25,7 +25,6 @@ export function sanitizeCounts(raw: unknown): Record<string, number> {
   return out
 }
 
-
 const V1 = 'AIC1.'
 const V2 = 'AIC2.'
 
@@ -46,7 +45,11 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
   return new Uint8Array(await new Response(out).arrayBuffer())
 }
 
-export async function encodeTransfer(counts: Record<string, number>, settings?: unknown, achievements?: Record<string, number>): Promise<string> {
+export async function encodeTransfer(
+  counts: Record<string, number>,
+  settings?: unknown,
+  achievements?: Record<string, number>
+): Promise<string> {
   const payload: Record<string, unknown> = { c: counts, t: Date.now() }
   if (settings !== undefined) payload.s = settings
   if (achievements && Object.keys(achievements).length) payload.a = achievements
