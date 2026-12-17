@@ -52,6 +52,7 @@ export function useAchievements() {
 
   const { settings, resolved } = useSettings()
   const { counts } = useCounter()
+  const sound = useSound()
 
   const context = computed<AchievementContext>(() => ({
     counts: counts.value,
@@ -78,7 +79,10 @@ export function useAchievements() {
     const next = { ...unlocked.value }
     for (const a of found) next[a.id] = now
     unlocked.value = next
-    if (!silent && settings.value.behavior.achievementPopups) queue.value = [...queue.value, ...found]
+    if (!silent) {
+      sound.play('trophy')
+      if (settings.value.behavior.achievementPopups) queue.value = [...queue.value, ...found]
+    }
     return found
   }
 

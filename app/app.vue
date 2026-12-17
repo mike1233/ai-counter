@@ -4,6 +4,7 @@ const { count, has, unlocked, next, progressToNext, chaos, customActive } = useC
 const { settings, resolved } = useSettings()
 const trophies = useAchievements()
 const bingo = useBingo()
+const sound = useSound()
 const toast = useToast()
 
 const texts = computed(() => activeTopic.value.texts)
@@ -50,6 +51,8 @@ function increment(topicId = activeTopic.value.id, heard?: string, source: Count
   // Bij een ander onderwerp dan het actieve: zeggen waar het bij hoort
   const where = isActive ? '' : `${topic.name} · `
 
+  sound.play(newCurse ? 'curse' : heard ? 'mic' : 'count')
+
   const toastMode = settings.value.behavior.toasts
   if (toastMode === 'none') return
 
@@ -93,6 +96,7 @@ function increment(topicId = activeTopic.value.id, heard?: string, source: Count
 function undo() {
   if (count.value > 0) {
     setCount(activeTopic.value.id, count.value - 1)
+    sound.play('undo')
     trophies.flag('undo')
   }
 }
@@ -498,6 +502,16 @@ const drops = computed(() => {
             :icon="safeMode ? 'i-lucide-shield-check' : 'i-lucide-shield'"
             :aria-label="safeMode ? 'Vloeken weer aan' : 'Kantoorveilige modus'"
             @click="settings.safeMode = !settings.safeMode"
+          />
+        </UTooltip>
+        <UTooltip :text="sound.enabled.value ? 'Geluid uit' : 'Geluid aan'">
+          <UButton
+            variant="ghost"
+            color="neutral"
+            :icon="sound.enabled.value ? 'i-lucide-volume-2' : 'i-lucide-volume-x'"
+            :aria-label="sound.enabled.value ? 'Geluid uit' : 'Geluid aan'"
+            :aria-pressed="sound.enabled.value"
+            @click="sound.enabled.value = !sound.enabled.value"
           />
         </UTooltip>
         <UTooltip text="Buzzword-bingo">

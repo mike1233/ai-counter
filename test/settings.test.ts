@@ -26,6 +26,19 @@ describe('sanitizeSettings: basis', () => {
     expect(s.intensity).toEqual({ rainMax: 200 })
     expect(s.appearance).toEqual({ counterScale: 2 })
   })
+
+  it('geluid staat standaard uit en het volume blijft tussen 0 en 1', () => {
+    expect(defaultSettings().behavior).toMatchObject({ sound: false, volume: 0.6 })
+    expect(sanitizeSettings({ behavior: { sound: 'ja', volume: 'hard' } }).behavior).toMatchObject({
+      sound: false,
+      volume: 0.6
+    })
+    expect(sanitizeSettings({ behavior: { sound: true, volume: 5 } }).behavior).toMatchObject({
+      sound: true,
+      volume: 1
+    })
+    expect(sanitizeSettings({ behavior: { volume: -1 } }).behavior.volume).toBe(0)
+  })
 })
 
 describe('sanitizeSettings: migratie van de versie met één teller', () => {

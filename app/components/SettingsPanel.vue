@@ -54,6 +54,15 @@ const editTopic = computed(() => topics.value.find(t => t.id === editId.value) ?
 const topicOptions = computed(() => topics.value.map(t => ({ label: t.name, value: t.id, icon: t.icon })))
 
 // ---------- Algemeen ----------
+const sound = useSound()
+const soundTests = [
+  { label: 'Tellen', icon: 'i-lucide-plus', onSelect: () => sound.play('count') },
+  { label: 'Microfoon', icon: 'i-lucide-mic', onSelect: () => sound.play('mic') },
+  { label: 'Nieuwe vloek', icon: 'i-lucide-skull', onSelect: () => sound.play('curse') },
+  { label: 'Trofee', icon: 'i-lucide-trophy', onSelect: () => sound.play('trophy') },
+  { label: 'Bingo', icon: 'i-lucide-party-popper', onSelect: () => sound.play('bingo') }
+]
+
 const toastOptions = [
   { label: 'Alle meldingen', value: 'all' },
   { label: 'Alleen nieuwe vloeken', value: 'curses' },
@@ -326,6 +335,22 @@ function confirmResetAll() {
                 label="Trofee-meldingen"
                 description="Laat een melding in beeld schuiven als je een trofee haalt."
               />
+              <USwitch
+                v-model="sound.enabled.value"
+                label="Geluidseffecten"
+                description="Piepjes bij tellen, een treurige trombone bij een nieuwe vloek, een toeter bij bingo."
+              />
+              <UFormField
+                v-if="settings.behavior.sound"
+                :label="`Volume: ${Math.round(settings.behavior.volume * 100)}%`"
+              >
+                <div class="flex items-center gap-3">
+                  <USlider v-model="settings.behavior.volume" :min="0" :max="1" :step="0.05" class="flex-1" />
+                  <UDropdownMenu :items="soundTests">
+                    <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-play"> Proberen </UButton>
+                  </UDropdownMenu>
+                </div>
+              </UFormField>
               <UButton icon="i-lucide-trophy" color="error" variant="soft" size="sm" @click="confirmClearTrophies">
                 Trofeeën wissen
               </UButton>

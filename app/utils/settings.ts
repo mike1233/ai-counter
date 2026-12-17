@@ -83,6 +83,8 @@ export interface Settings {
     toasts: ToastMode
     shortcuts: boolean
     achievementPopups: boolean
+    sound: boolean
+    volume: number // 0–1
   }
   intensity: Partial<Intensity>
   appearance: Partial<Appearance>
@@ -117,7 +119,7 @@ export const defaultSettings = (): Settings => ({
   topics: defaultTopicConfigs(),
   customCurses: [],
   mic: { language: 'nl-NL', mode: 'utterance' },
-  behavior: { toasts: 'all', shortcuts: true, achievementPopups: true },
+  behavior: { toasts: 'all', shortcuts: true, achievementPopups: true, sound: false, volume: 0.6 },
   intensity: {},
   appearance: {}
 })
@@ -299,6 +301,10 @@ export function sanitizeSettings(raw: unknown): Settings {
   if (behavior.toasts === 'curses' || behavior.toasts === 'none') s.behavior.toasts = behavior.toasts
   if (behavior.shortcuts === false) s.behavior.shortcuts = false
   if (behavior.achievementPopups === false) s.behavior.achievementPopups = false
+  if (behavior.sound === true) s.behavior.sound = true
+  if (typeof behavior.volume === 'number' && Number.isFinite(behavior.volume)) {
+    s.behavior.volume = clampNumber(behavior.volume, 0, 1)
+  }
 
   if (isObj(raw.intensity)) {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.keys geeft altijd string[]
