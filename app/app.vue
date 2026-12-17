@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const { activeId, topics, activeTopic, countOf, setCount, safeMode } = useCounter()
-const { count, has, unlocked, next, progressToNext, chaos } = useCurses(() => activeTopic.value)
+const { count, has, unlocked, next, progressToNext, chaos, customActive } = useCurses(() => activeTopic.value)
 const { settings, resolved } = useSettings()
 const toast = useToast()
 
@@ -157,7 +157,54 @@ const tabItems = computed(() =>
 
 const display = computed(() => has('roman') ? toRoman(count.value) : String(count.value))
 
+// ---------- Eigen vloeken ----------
+// Alle effecten van de actieve eigen vloeken samengevoegd; bij botsingen wint de laatst ontgrendelde
+type FloatEffect = Extract<CustomEffect, { type: 'float' }>
+const fx = computed(() => {
+  const out = {
+    filters: [] as string[],
+    background: undefined as string | undefined,
+    font: undefined as string | undefined,
+    anim: { counter: [], title: [], button: [], page: [] } as Record<AnimationTarget, string[]>,
+    floats: [] as FloatEffect[],
+    rain: [] as string[][],
+    text: {} as Partial<Record<TextTarget, string>>
+  }
+  for (const c of customActive.value) {
+    for (const e of c.effects) {
+      switch (e.type) {
+        case 'filter': out.filters.push(filterCss(e)); break
+        case 'background': out.background = e.gradient ? `linear-gradient(135deg, ${e.color1}, ${e.color2})` : e.color1; break
+        case 'font': out.font = fontCss(e.font); break
+        case 'animation':
+          out.anim[e.target].push(`custom-${e.animation} ${e.seconds}s ${e.animation === 'spin' ? 'linear' : 'ease-in-out'} infinite`)
+          break
+        case 'float': out.floats.push(e); break
+        case 'rain': out.rain.push(e.emoji); break
+        case 'text': out.text[e.target] = e.text; break
+      }
+    }
+  }
+  return out
+})
+const animStyle = (target: AnimationTarget) =>
+  fx.value.anim[target].length ? { animation: fx.value.anim[target].join(', ') } : undefined
+
+const floatClasses: Record<FloatPosition, string> = {
+  tl: 'top-20 left-6',
+  tr: 'top-20 right-6',
+  center: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2',
+  bl: 'bottom-32 left-6',
+  br: 'bottom-32 right-6'
+}
+const floatAnimation = (e: FloatEffect) =>
+  e.animation === 'none' ? undefined : `custom-${e.animation} ${e.animation === 'spin' ? '4s linear' : '1.2s ease-in-out'} infinite`
+
+const titleText = computed(() => fx.value.text.title ?? (has('hacked') ? texts.value.hackedTitle : texts.value.title))
+const subtitleText = computed(() => fx.value.text.subtitle ?? (has('hacked') ? texts.value.hackedSubtitle : texts.value.subtitle))
+
 const buttonLabel = computed(() => {
+  if (fx.value.text.button) return fx.value.text.button
   const labels = texts.value.buttonLabels
   return safeMode.value ? labels[0] : labels[Math.min(Math.floor(count.value / 15), labels.length - 1)]
 })
@@ -181,7 +228,9 @@ const emojiCursor = computed(() => `url("data:image/svg+xml;utf8,${encodeURIComp
 
 const rootStyle = computed(() => ({
   cursor: has('cursor') ? emojiCursor.value : undefined,
-  animationDuration: has('disco') ? `${intensity.value.discoSeconds}s` : undefined
+  animationDuration: has('disco') ? `${intensity.value.discoSeconds}s` : undefined,
+  background: fx.value.background,
+  fontFamily: fx.value.font
 }))
 
 // Lichtkrant: tekst een paar keer herhalen zodat de balk vol loopt
@@ -192,17 +241,22 @@ const rand = (i: number, salt: number) => {
   const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453
   return x - Math.floor(x)
 }
-const drops = computed(() => {
-  if (!has('rain')) return []
-  const emoji = activeTopic.value.emoji
-  const amount = Math.max(0, Math.min((count.value - 12) * 2, intensity.value.rainMax))
+function makeDrops(emoji: string[], amount: number, salt: number) {
   return Array.from({ length: amount }, (_, i) => ({
-    left: `${rand(i, 1) * 100}%`,
-    duration: `${3 + rand(i, 2) * 5}s`,
-    delay: `${-rand(i, 3) * 8}s`,
-    size: `${1 + rand(i, 4) * 1.5}rem`,
-    emoji: emoji[Math.floor(rand(i, 5) * emoji.length)]
+    left: `${rand(i, 1 + salt) * 100}%`,
+    duration: `${3 + rand(i, 2 + salt) * 5}s`,
+    delay: `${-rand(i, 3 + salt) * 8}s`,
+    size: `${1 + rand(i, 4 + salt) * 1.5}rem`,
+    emoji: emoji[Math.floor(rand(i, 5 + salt) * emoji.length)]
   }))
+}
+const drops = computed(() => {
+  const out = has('rain')
+    ? makeDrops(activeTopic.value.emoji, Math.max(0, Math.min((count.value - 12) * 2, intensity.value.rainMax)), 0)
+    : []
+  // Eigen regen: vaste hoeveelheid, begrensd door "Hoe erg"
+  fx.value.rain.forEach((set, n) => out.push(...makeDrops(set, Math.min(30, intensity.value.rainMax), (n + 1) * 10)))
+  return out
 })
 </script>
 
@@ -217,6 +271,7 @@ const drops = computed(() => {
       :class="[rootClasses, { 'pt-14': topics.length > 1 }]"
       :style="rootStyle"
     >
+      <div :style="fx.filters.length ? { filter: fx.filters.join(' ') } : undefined">
       <!-- Lichtkrant -->
       <div v-if="has('marquee')" class="marquee bg-yellow-300 text-black font-black py-1 overflow-hidden whitespace-nowrap">
         <span>{{ marqueeText }}</span>
@@ -244,31 +299,46 @@ const drops = computed(() => {
         nice
       </div>
 
+      <!-- Zwevende teksten van eigen vloeken -->
+      <div
+        v-for="(f, i) in fx.floats"
+        :key="`float-${i}`"
+        class="pointer-events-none absolute z-20 max-w-[80vw] font-black"
+        :class="floatClasses[f.position]"
+        :style="{ fontSize: `${f.size}rem` }"
+      >
+        <span class="inline-block" :style="{ animation: floatAnimation(f) }">{{ f.text }}</span>
+      </div>
+
       <div
         :class="{ 'curse-ascend': has('ascend') }"
         :style="has('ascend') ? { animationDuration: `${intensity.ascendSeconds}s` } : undefined"
       >
+        <div :style="animStyle('page')">
         <main
           class="relative z-10 mx-auto flex max-w-2xl flex-col items-center gap-8 px-6 py-10 text-center"
           :class="{ 'curse-wobble': has('wobble') }"
         >
-          <div>
+          <div :style="animStyle('title')">
             <h1 class="text-4xl font-bold" :class="{ 'curse-flip': has('flip') }">
-              {{ has('hacked') ? texts.hackedTitle : texts.title }}
+              {{ titleText }}
             </h1>
             <p class="mt-2 text-muted" :class="{ 'curse-mirror': has('mirror') }">
-              {{ has('hacked') ? texts.hackedSubtitle : texts.subtitle }}
+              {{ subtitleText }}
             </p>
           </div>
 
-          <div
-            class="counter font-black tabular-nums leading-none transition-transform duration-500"
-            :class="{ 'curse-glitch': has('glitch') }"
-            :style="counterStyle"
-          >
-            {{ display }}
+          <div :style="animStyle('counter')">
+            <div
+              class="counter font-black tabular-nums leading-none transition-transform duration-500"
+              :class="{ 'curse-glitch': has('glitch') }"
+              :style="counterStyle"
+            >
+              {{ display }}
+            </div>
           </div>
 
+          <div :style="animStyle('button')">
           <div :class="{ 'curse-jitter': has('jitter') }">
             <UButton
               size="xl"
@@ -279,6 +349,7 @@ const drops = computed(() => {
             >
               {{ buttonLabel }}
             </UButton>
+          </div>
           </div>
 
           <div class="w-full max-w-sm space-y-2">
@@ -315,6 +386,8 @@ const drops = computed(() => {
             </template>
           </p>
         </main>
+        </div>
+      </div>
       </div>
     </div>
 
@@ -501,6 +574,19 @@ const drops = computed(() => {
 @keyframes flicker {
   50% { opacity: 0.6; }
 }
+
+/* Animaties voor eigen vloeken */
+@keyframes custom-spin { to { transform: rotate(360deg); } }
+@keyframes custom-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-25%); } }
+@keyframes custom-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-4px, 2px) rotate(-2deg); }
+  50% { transform: translate(4px, -2px) rotate(2deg); }
+  75% { transform: translate(-2px, -3px) rotate(-1deg); }
+}
+@keyframes custom-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+@keyframes custom-sway { 0%, 100% { transform: translateX(-12%) rotate(-4deg); } 50% { transform: translateX(12%) rotate(4deg); } }
+@keyframes custom-flip { 0%, 100% { transform: perspective(600px) rotateX(0); } 50% { transform: perspective(600px) rotateX(180deg); } }
 
 .tab-flash {
   animation: tab-flash 0.4s ease-in-out 3;

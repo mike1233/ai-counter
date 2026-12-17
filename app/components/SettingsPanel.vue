@@ -7,6 +7,7 @@ const {
   addWord, removeWord, resetWords,
   setCurse, resetCurses,
   setText, setTextList, resetTexts,
+  addCustomCurse, duplicateCustomCurse, removeCustomCurse, addEffect, removeEffect,
   setIntensity, setAppearance, resetIntensity, resetAppearance, resetMic, resetAll
 } = useSettings()
 const { activeId, setCount } = useCounter()
@@ -17,6 +18,7 @@ const tabs = [
   { label: 'Algemeen', icon: 'i-lucide-sliders-horizontal', slot: 'general' as const },
   { label: 'Onderwerpen', icon: 'i-lucide-layers', slot: 'topics' as const },
   { label: 'Vloeken', icon: 'i-lucide-skull', slot: 'curses' as const },
+  { label: 'Eigen vloeken', icon: 'i-lucide-wand-sparkles', slot: 'custom' as const },
   { label: 'Microfoon', icon: 'i-lucide-mic', slot: 'mic' as const },
   { label: 'Teksten', icon: 'i-lucide-type', slot: 'texts' as const }
 ]
@@ -79,10 +81,12 @@ function loadEmojiDrafts() {
 
 // ---------- Vloeken ----------
 // Rijen in vaste volgorde, zodat ze niet verspringen terwijl je een drempel typt
-const curseRows = computed(() => curses.map(c => editTopic.value.curses.find(e => e.key === c.key)!))
+const curseRows = computed(() =>
+  curseCatalog(settings.value.customCurses).map(c => editTopic.value.curses.find(e => e.key === c.key)!).filter(Boolean)
+)
 const cursesChanged = computed(() => Object.keys(editTopic.value.config.curses).length > 0)
 
-function onThreshold(key: CurseKey, value: number | null | undefined) {
+function onThreshold(key: string, value: number | null | undefined) {
   if (typeof value === 'number' && Number.isFinite(value) && value >= 1) {
     setCurse(editTopic.value.id, key, { at: Math.round(value) })
   }
@@ -173,6 +177,48 @@ watch(editId, () => {
 watch(() => editTopic.value.config.texts, loadListDrafts)
 watch(() => topics.value.map(t => t.id + t.emoji.join('')).join(), loadEmojiDrafts)
 
+// ---------- Eigen vloeken ----------
+const preview = useCursePreview()
+const openCurse = ref<string | null>(null) // welke kaart is uitgeklapt
+
+const effectMenu = (curseId: string) => effectTypes.map(t => ({
+  label: t.label,
+  icon: t.icon,
+  onSelect: () => addEffect(curseId, t.value)
+}))
+const effectInfo = (type: EffectType) => effectTypes.find(t => t.value === type)!
+
+function createCurse() {
+  const id = addCustomCurse()
+  if (id) openCurse.value = id
+}
+
+function copyCurse(id: string) {
+  const copy = duplicateCustomCurse(id)
+  if (copy) openCurse.value = copy
+}
+
+function confirmRemoveCurse(c: CustomCurse) {
+  if (!confirm(`Vloek "${c.name}" verwijderen? Hij verdwijnt bij alle onderwerpen.`)) return
+  if (preview.value === c.id) preview.value = null
+  removeCustomCurse(c.id)
+}
+
+function togglePreview(id: string) {
+  preview.value = preview.value === id ? null : id
+}
+
+// Emoji-velden: als tekst bewerken, bij verlaten opknippen
+function setRainEmoji(effect: Extract<CustomEffect, { type: 'rain' }>, value: string) {
+  const emoji = splitEmoji(value)
+  if (emoji.length) effect.emoji = emoji
+}
+
+// Paneel dicht = voorbeeld uit
+watch(open, (isOpen) => {
+  if (!isOpen) preview.value = null
+})
+
 function confirmResetAll() {
   if (confirm('Alle instellingen terug naar standaard, ook de onderwerpen? Tellers van AI/PO/Backlog blijven staan.')) resetAll()
 }
@@ -183,6 +229,7 @@ function confirmResetAll() {
     v-model:open="open"
     title="Instellingen"
     description="Wordt bewaard in deze browser. Meenemen kan via Overzetten."
+    :overlay="!preview"
     :ui="{ content: 'max-w-2xl' }"
   >
     <template #body>
@@ -426,8 +473,11 @@ function confirmResetAll() {
                     @update:model-value="(v: boolean) => setCurse(editTopic.id, c.key, { enabled: v })"
                   />
                   <div class="min-w-0 flex-1">
-                    <div class="truncate text-sm" :class="{ 'text-dimmed line-through': !c.enabled }">
+                    <div class="flex items-center gap-1.5 truncate text-sm" :class="{ 'text-dimmed line-through': !c.enabled }">
                       {{ c.name }}
+                      <UBadge v-if="c.custom" size="sm" variant="subtle" color="primary">
+                        eigen
+                      </UBadge>
                     </div>
                     <div v-if="c.at !== c.defaultAt" class="text-xs text-muted">
                       standaard: {{ c.defaultAt }}
@@ -483,6 +533,173 @@ function confirmResetAll() {
                 />
               </UFormField>
             </section>
+          </div>
+        </template>
+
+        <!-- ================= Eigen vloeken ================= -->
+        <template #custom>
+          <div class="space-y-4">
+            <p class="text-sm text-muted">
+              Bouw je eigen vloek uit effecten. Hij komt bij alle onderwerpen op de vloekenladder;
+              aan/uit en drempel per onderwerp stel je in onder <strong>Vloeken</strong>.
+            </p>
+
+            <div
+              v-for="c in settings.customCurses"
+              :key="c.id"
+              class="rounded-lg border p-3"
+              :class="preview === c.id ? 'border-primary' : 'border-default'"
+            >
+              <!-- Kop -->
+              <div class="flex items-center gap-2">
+                <UButton
+                  :icon="openCurse === c.id ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="openCurse === c.id ? 'Inklappen' : 'Uitklappen'"
+                  @click="openCurse = openCurse === c.id ? null : c.id"
+                />
+                <UInput v-model="c.name" :maxlength="40" class="flex-1" aria-label="Naam" autocomplete="off" />
+                <UTooltip :text="preview === c.id ? 'Voorbeeld uit' : 'Voorbeeld op de pagina'">
+                  <UButton
+                    :icon="preview === c.id ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+                    :color="preview === c.id ? 'primary' : 'neutral'"
+                    :variant="preview === c.id ? 'soft' : 'ghost'"
+                    size="sm"
+                    aria-label="Voorbeeld"
+                    @click="togglePreview(c.id)"
+                  />
+                </UTooltip>
+                <UTooltip text="Dupliceren">
+                  <UButton icon="i-lucide-copy" color="neutral" variant="ghost" size="sm" aria-label="Dupliceren" @click="copyCurse(c.id)" />
+                </UTooltip>
+                <UTooltip text="Verwijderen">
+                  <UButton icon="i-lucide-trash-2" color="error" variant="ghost" size="sm" aria-label="Verwijderen" @click="confirmRemoveCurse(c)" />
+                </UTooltip>
+              </div>
+
+              <!-- Inhoud -->
+              <div v-if="openCurse === c.id" class="mt-3 space-y-4">
+                <UFormField label="Standaard vanaf stand" help="Per onderwerp aan te passen onder Vloeken.">
+                  <UInputNumber v-model="c.at" :min="1" :max="9999" class="w-32" />
+                </UFormField>
+
+                <div
+                  v-for="(e, i) in c.effects"
+                  :key="i"
+                  class="space-y-3 rounded-md bg-elevated/60 p-3"
+                >
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-1.5 text-sm font-medium">
+                      <UIcon :name="effectInfo(e.type).icon" class="size-4" />
+                      {{ effectInfo(e.type).label }}
+                    </span>
+                    <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="xs" aria-label="Effect weghalen" @click="removeEffect(c.id, i)" />
+                  </div>
+
+                  <!-- Filter -->
+                  <template v-if="e.type === 'filter'">
+                    <USelect v-model="e.filter" :items="[...filterKinds]" class="w-full" />
+                    <UFormField :label="`Sterkte: ${Math.round(e.amount * 100)}%`">
+                      <USlider v-model="e.amount" :min="0.05" :max="1" :step="0.05" />
+                    </UFormField>
+                  </template>
+
+                  <!-- Achtergrond -->
+                  <template v-else-if="e.type === 'background'">
+                    <div class="flex flex-wrap items-center gap-3">
+                      <label class="flex items-center gap-2 text-sm">
+                        <input v-model="e.color1" type="color" class="size-8 cursor-pointer rounded border border-default bg-transparent">
+                        Kleur
+                      </label>
+                      <UCheckbox v-model="e.gradient" label="Verloop" />
+                      <label v-if="e.gradient" class="flex items-center gap-2 text-sm">
+                        <input v-model="e.color2" type="color" class="size-8 cursor-pointer rounded border border-default bg-transparent">
+                        Tweede kleur
+                      </label>
+                    </div>
+                  </template>
+
+                  <!-- Lettertype -->
+                  <template v-else-if="e.type === 'font'">
+                    <USelect v-model="e.font" :items="[...fontKinds]" class="w-full" />
+                  </template>
+
+                  <!-- Animatie -->
+                  <template v-else-if="e.type === 'animation'">
+                    <div class="grid grid-cols-2 gap-2">
+                      <UFormField label="Wat">
+                        <USelect v-model="e.target" :items="[...animationTargets]" class="w-full" />
+                      </UFormField>
+                      <UFormField label="Hoe">
+                        <USelect v-model="e.animation" :items="[...animationKinds]" class="w-full" />
+                      </UFormField>
+                    </div>
+                    <UFormField :label="`Snelheid: ${e.seconds}s per keer`">
+                      <USlider v-model="e.seconds" :min="0.2" :max="10" :step="0.1" />
+                    </UFormField>
+                  </template>
+
+                  <!-- Zwevende tekst -->
+                  <template v-else-if="e.type === 'float'">
+                    <UInput v-model="e.text" :maxlength="MAX_FLOAT_TEXT" placeholder="Tekst of emoji" class="w-full" autocomplete="off" />
+                    <div class="grid grid-cols-2 gap-2">
+                      <UFormField label="Plek">
+                        <USelect v-model="e.position" :items="[...floatPositions]" class="w-full" />
+                      </UFormField>
+                      <UFormField label="Beweging">
+                        <USelect v-model="e.animation" :items="[...floatAnimations]" class="w-full" />
+                      </UFormField>
+                    </div>
+                    <UFormField :label="`Grootte: ${e.size}`">
+                      <USlider v-model="e.size" :min="0.5" :max="8" :step="0.5" />
+                    </UFormField>
+                  </template>
+
+                  <!-- Emoji-regen -->
+                  <template v-else-if="e.type === 'rain'">
+                    <UInput
+                      :model-value="e.emoji.join(' ')"
+                      placeholder="Emoji, bijv. 🔥 💀 😱"
+                      class="w-full"
+                      autocomplete="off"
+                      @blur="(ev: FocusEvent) => setRainEmoji(e, (ev.target as HTMLInputElement).value)"
+                    />
+                  </template>
+
+                  <!-- Tekst vervangen -->
+                  <template v-else-if="e.type === 'text'">
+                    <UFormField label="Welke tekst">
+                      <USelect v-model="e.target" :items="[...textTargets]" class="w-full" />
+                    </UFormField>
+                    <UInput v-model="e.text" :maxlength="MAX_REPLACE_TEXT" placeholder="Nieuwe tekst" class="w-full" autocomplete="off" />
+                  </template>
+                </div>
+
+                <UDropdownMenu v-if="c.effects.length < MAX_EFFECTS" :items="effectMenu(c.id)">
+                  <UButton icon="i-lucide-plus" variant="soft" size="sm">
+                    Effect toevoegen
+                  </UButton>
+                </UDropdownMenu>
+                <p v-if="!c.effects.length" class="text-sm text-warning">
+                  Deze vloek doet nog niets: voeg een effect toe.
+                </p>
+              </div>
+            </div>
+
+            <UButton
+              v-if="settings.customCurses.length < MAX_CUSTOM_CURSES"
+              icon="i-lucide-wand-sparkles"
+              block
+              variant="outline"
+              @click="createCurse"
+            >
+              Nieuwe vloek maken
+            </UButton>
+            <p v-else class="text-sm text-muted">
+              Maximaal {{ MAX_CUSTOM_CURSES }} eigen vloeken.
+            </p>
           </div>
         </template>
 

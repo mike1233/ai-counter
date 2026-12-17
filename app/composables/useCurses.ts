@@ -56,8 +56,17 @@ export function useCurses(topic: () => ResolvedTopic) {
   const unlocked = computed(() => enabled.value.filter(c => count.value >= c.at))
   const next = computed(() => enabled.value.find(c => c.at > count.value))
 
-  const active = computed(() => new Set<CurseKey>(unlocked.value.map(c => c.key)))
+  const active = computed(() => new Set<string>(unlocked.value.map(c => c.key)))
   const has = (key: CurseKey) => active.value.has(key)
+
+  // Eigen vloeken die nu actief zijn, plus de vloek die je in de instellingen aan het proberen bent
+  const preview = useCursePreview()
+  const { settings } = useSettings()
+  const customActive = computed(() => {
+    const list = unlocked.value.flatMap(c => (c.custom ? [c.custom] : []))
+    const p = settings.value.customCurses.find(c => c.id === preview.value)
+    return p && !list.some(c => c.id === p.id) ? [...list, p] : list
+  })
 
   const previousAt = computed(() => unlocked.value.at(-1)?.at ?? 0)
   const progressToNext = computed(() => {
@@ -68,5 +77,8 @@ export function useCurses(topic: () => ResolvedTopic) {
   // 0..1, groeit door tot 100 zodat alles geleidelijk erger wordt
   const chaos = computed(() => safeMode.value ? 0 : Math.min(count.value / 100, 1))
 
-  return { count, has, unlocked, next, progressToNext, chaos }
+  return { count, has, unlocked, next, progressToNext, chaos, customActive }
 }
+
+// Id van de eigen vloek die je in de instellingen voorvertoont (of null)
+export const useCursePreview = () => useState<string | null>('curse-preview', () => null)

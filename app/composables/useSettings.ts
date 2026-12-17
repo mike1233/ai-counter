@@ -51,12 +51,13 @@ export interface TopicConfig {
   emoji?: string[]
   words?: string[] // vervangt de standaardwoorden als gezet
   texts: Partial<TopicTexts>
-  curses: Partial<Record<CurseKey, CurseOverride>>
+  curses: Record<string, CurseOverride> // sleutel = ingebouwde vloek of id van een eigen vloek
 }
 
 export interface Settings {
   safeMode: boolean
   topics: TopicConfig[]
+  customCurses: CustomCurse[]
   mic: {
     language: string
     mode: MicMode
@@ -70,7 +71,8 @@ export interface Settings {
 }
 
 export interface EffectiveCurse {
-  key: CurseKey
+  key: string // CurseKey of id van een eigen vloek
+  custom?: CustomCurse
   name: string
   at: number
   defaultAt: number
@@ -95,6 +97,7 @@ const defaultTopicConfigs = (): TopicConfig[] => builtInTopics.map(t => ({ id: t
 export const defaultSettings = (): Settings => ({
   safeMode: false,
   topics: defaultTopicConfigs(),
+  customCurses: [],
   mic: { language: 'nl-NL', mode: 'utterance' },
   behavior: { toasts: 'all', shortcuts: true },
   intensity: {},
@@ -105,7 +108,15 @@ export function topicDefaults(config: TopicConfig): TopicDefaults {
   return builtInTopics.find(t => t.id === config.id) ?? genericTopic(config.id, config.name ?? 'Onderwerp')
 }
 
-export function resolveTopic(config: TopicConfig): ResolvedTopic {
+// Alle vloeken met hun standaarddrempel: ingebouwd en eigen
+export function curseCatalog(customCurses: CustomCurse[]) {
+  return [
+    ...curses.map(c => ({ key: c.key as string, name: c.name, at: c.at, custom: undefined as CustomCurse | undefined })),
+    ...customCurses.map(c => ({ key: c.id, name: c.name || 'Naamloze vloek', at: Number(c.at) || 15, custom: c }))
+  ]
+}
+
+export function resolveTopic(config: TopicConfig, customCurses: CustomCurse[] = []): ResolvedTopic {
   const d = topicDefaults(config)
   return {
     id: config.id,
@@ -114,10 +125,11 @@ export function resolveTopic(config: TopicConfig): ResolvedTopic {
     emoji: config.emoji?.length ? config.emoji : d.emoji,
     words: config.words ?? d.words,
     texts: { ...d.texts, ...config.texts },
-    curses: curses
+    curses: curseCatalog(customCurses)
       .map(c => ({
         key: c.key,
         name: c.name,
+        custom: c.custom,
         defaultAt: c.at,
         at: config.curses[c.key]?.at ?? c.at,
         enabled: config.curses[c.key]?.enabled ?? true
@@ -148,12 +160,6 @@ const sameList = (a: string[], b: string[]) => a.length === b.length && a.every(
 const cleanWords = (v: unknown) =>
   [...new Set(cleanList(v, MAX_WORDS).map(normalizeTranscript).filter(Boolean))]
 
-// Emoji los knippen, ook samengestelde zoals 🗂️ of 👩‍💻
-export function splitEmoji(text: string): string[] {
-  const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-  return [...seg.segment(text)].map(s => s.segment).filter(s => s.trim()).slice(0, MAX_EMOJI)
-}
-
 function sanitizeTexts(raw: unknown, defaults: TopicTexts): Partial<TopicTexts> {
   const out: Partial<TopicTexts> = {}
   if (!isObj(raw)) return out
@@ -168,10 +174,10 @@ function sanitizeTexts(raw: unknown, defaults: TopicTexts): Partial<TopicTexts> 
   return out
 }
 
-function sanitizeCurses(raw: unknown): Partial<Record<CurseKey, CurseOverride>> {
-  const out: Partial<Record<CurseKey, CurseOverride>> = {}
+function sanitizeCurses(raw: unknown, catalog: { key: string, at: number }[]): Record<string, CurseOverride> {
+  const out: Record<string, CurseOverride> = {}
   if (!isObj(raw)) return out
-  for (const c of curses) {
+  for (const c of catalog) {
     const o = raw[c.key]
     if (!isObj(o)) continue
     const override: CurseOverride = {}
@@ -185,7 +191,7 @@ function sanitizeCurses(raw: unknown): Partial<Record<CurseKey, CurseOverride>> 
   return out
 }
 
-function sanitizeTopic(raw: unknown): TopicConfig | null {
+function sanitizeTopic(raw: unknown, catalog: { key: string, at: number }[]): TopicConfig | null {
   if (!isObj(raw) || typeof raw.id !== 'string' || !TOPIC_ID.test(raw.id)) return null
   const builtIn = builtInTopics.find(t => t.id === raw.id)
   const name = cleanText(raw.name, 40)
@@ -203,7 +209,7 @@ function sanitizeTopic(raw: unknown): TopicConfig | null {
     if (!sameList(words, d.words)) t.words = words
   }
   t.texts = sanitizeTexts(raw.texts, d.texts)
-  t.curses = sanitizeCurses(raw.curses)
+  t.curses = sanitizeCurses(raw.curses, catalog)
   return t
 }
 
@@ -213,11 +219,24 @@ export function sanitizeSettings(raw: unknown): Settings {
 
   s.safeMode = raw.safeMode === true
 
+  // Eigen vloeken eerst: de onderwerpen verwijzen ernaar
+  if (Array.isArray(raw.customCurses)) {
+    const seen = new Set<string>()
+    for (const r of raw.customCurses) {
+      const c = sanitizeCustomCurse(r)
+      if (c && !seen.has(c.id) && s.customCurses.length < MAX_CUSTOM_CURSES) {
+        seen.add(c.id)
+        s.customCurses.push(c)
+      }
+    }
+  }
+  const catalog = curseCatalog(s.customCurses)
+
   if (Array.isArray(raw.topics)) {
     const seen = new Set<string>()
     const topics: TopicConfig[] = []
     for (const r of raw.topics) {
-      const t = sanitizeTopic(r)
+      const t = sanitizeTopic(r, catalog)
       if (t && !seen.has(t.id) && topics.length < MAX_TOPICS) {
         seen.add(t.id)
         topics.push(t)
@@ -229,7 +248,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     const ai = s.topics[0]!
     const aiDefaults = topicDefaults(ai)
     ai.texts = sanitizeTexts(raw.texts, aiDefaults.texts)
-    ai.curses = sanitizeCurses(raw.curses)
+    ai.curses = sanitizeCurses(raw.curses, catalog)
     const oldMic = isObj(raw.mic) ? raw.mic : {}
     const extra = cleanWords(oldMic.extraWords ?? raw.extraWords)
     const disabled = cleanList(oldMic.disabledWords)
@@ -289,7 +308,7 @@ export function useSettings() {
   const resolved = computed(() => {
     const s = settings.value
     return {
-      topics: s.topics.map(resolveTopic),
+      topics: s.topics.map(t => resolveTopic(t, s.customCurses)),
       intensity: { ...defaultIntensity, ...s.intensity } as Intensity,
       appearance: { ...defaultAppearance, ...s.appearance } as Appearance
     }
@@ -391,11 +410,12 @@ export function useSettings() {
 
   // ----- Vloeken per onderwerp -----
 
-  function setCurse(id: string, key: CurseKey, patch: CurseOverride) {
+  function setCurse(id: string, key: string, patch: CurseOverride) {
     const t = topicConfig(id)
     if (!t) return
     const current = { ...t.curses[key], ...patch }
-    const base = curses.find(c => c.key === key)!
+    const base = curseCatalog(settings.value.customCurses).find(c => c.key === key)
+    if (!base) return
     // Terug naar standaard? Dan de override opruimen
     if (current.at === base.at) delete current.at
     if (current.enabled === true) delete current.enabled
@@ -408,6 +428,45 @@ export function useSettings() {
   function resetCurses(id: string) {
     const t = topicConfig(id)
     if (t) t.curses = {}
+  }
+
+  // ----- Eigen vloeken -----
+
+  function addCustomCurse(): string | null {
+    if (settings.value.customCurses.length >= MAX_CUSTOM_CURSES) return null
+    const c = newCustomCurse()
+    settings.value.customCurses.push(c)
+    return c.id
+  }
+
+  function duplicateCustomCurse(id: string): string | null {
+    const src = settings.value.customCurses.find(c => c.id === id)
+    if (!src || settings.value.customCurses.length >= MAX_CUSTOM_CURSES) return null
+    const copy: CustomCurse = { ...structuredClone(toRaw(src)), id: newCustomCurse().id, name: `${src.name} (kopie)`.slice(0, 40) }
+    settings.value.customCurses.push(copy)
+    return copy.id
+  }
+
+  // Ook de drempels/aan-uit per onderwerp opruimen
+  function removeCustomCurse(id: string) {
+    settings.value.customCurses = settings.value.customCurses.filter(c => c.id !== id)
+    for (const t of settings.value.topics) {
+      if (t.curses[id]) {
+        const next = { ...t.curses }
+        delete next[id]
+        t.curses = next
+      }
+    }
+  }
+
+  function addEffect(curseId: string, type: EffectType) {
+    const c = settings.value.customCurses.find(x => x.id === curseId)
+    if (c && c.effects.length < MAX_EFFECTS) c.effects.push(newEffect(type))
+  }
+
+  function removeEffect(curseId: string, index: number) {
+    const c = settings.value.customCurses.find(x => x.id === curseId)
+    if (c) c.effects.splice(index, 1)
   }
 
   // ----- Teksten per onderwerp -----
@@ -481,6 +540,11 @@ export function useSettings() {
     resetWords,
     setCurse,
     resetCurses,
+    addCustomCurse,
+    duplicateCustomCurse,
+    removeCustomCurse,
+    addEffect,
+    removeEffect,
     setText,
     setTextList,
     resetTexts,
