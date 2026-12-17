@@ -42,7 +42,7 @@ function base64UrlToBytes(text: string) {
 }
 
 async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream) {
-  const out = new Blob([bytes as BlobPart]).stream().pipeThrough(stream)
+  const out = new Blob([new Uint8Array(bytes)]).stream().pipeThrough(stream)
   return new Uint8Array(await new Response(out).arrayBuffer())
 }
 

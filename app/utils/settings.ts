@@ -115,7 +115,7 @@ export function topicDefaults(config: TopicConfig): TopicDefaults {
 export function curseCatalog(customCurses: CustomCurse[]) {
   return [
     ...curses.map(c => ({ key: c.key as string, name: c.name, at: c.at, custom: undefined as CustomCurse | undefined })),
-    ...customCurses.map(c => ({ key: c.id, name: c.name || 'Naamloze vloek', at: Number(c.at) || 15, custom: c }))
+    ...customCurses.map(c => ({ key: c.id, name: c.name || 'Naamloze vloek', at: Number.isFinite(c.at) && c.at > 0 ? c.at : 15, custom: c }))
   ]
 }
 
@@ -262,7 +262,8 @@ export function sanitizeSettings(raw: unknown): Settings {
   }
 
   const mic = isObj(raw.mic) ? raw.mic : {}
-  if (listenLanguages.some(l => l.value === mic.language)) s.mic.language = mic.language as string
+  const language = listenLanguages.find(l => l.value === mic.language)
+  if (language) s.mic.language = language.value
   if (mic.mode === 'mention') s.mic.mode = 'mention'
 
   const behavior = isObj(raw.behavior) ? raw.behavior : {}
@@ -271,6 +272,7 @@ export function sanitizeSettings(raw: unknown): Settings {
   if (behavior.achievementPopups === false) s.behavior.achievementPopups = false
 
   if (isObj(raw.intensity)) {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.keys geeft altijd string[]
     for (const key of Object.keys(defaultIntensity) as (keyof Intensity)[]) {
       const v = raw.intensity[key]
       if (typeof v === 'number' && Number.isFinite(v)) {
@@ -282,7 +284,8 @@ export function sanitizeSettings(raw: unknown): Settings {
 
   if (isObj(raw.appearance)) {
     const a = raw.appearance
-    if (primaryColors.includes(a.primary as PrimaryColor)) s.appearance.primary = a.primary as PrimaryColor
+    const primary = primaryColors.find(c => c === a.primary)
+    if (primary) s.appearance.primary = primary
     if (typeof a.counterScale === 'number' && Number.isFinite(a.counterScale)) {
       s.appearance.counterScale = clampNumber(a.counterScale, 0.3, 3)
     }

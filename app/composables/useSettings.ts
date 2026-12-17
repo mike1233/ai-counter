@@ -22,8 +22,8 @@ export function useSettings() {
     const s = settings.value
     return {
       topics: s.topics.map(t => resolveTopic(t, s.customCurses)),
-      intensity: { ...defaultIntensity, ...s.intensity } as Intensity,
-      appearance: { ...defaultAppearance, ...s.appearance } as Appearance
+      intensity: { ...defaultIntensity, ...s.intensity },
+      appearance: { ...defaultAppearance, ...s.appearance }
     }
   })
 

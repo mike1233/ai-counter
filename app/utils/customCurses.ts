@@ -150,7 +150,7 @@ const num = (v: unknown, min: number, max: number, fallback: number) =>
   typeof v === 'number' && Number.isFinite(v) ? clamp(v, min, max) : fallback
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 const oneOf = <T extends string>(v: unknown, list: readonly { value: T }[], fallback: T): T =>
-  list.some(x => x.value === v) ? v as T : fallback
+  list.find(x => x.value === v)?.value ?? fallback
 const COLOR = /^#[0-9a-f]{6}$/i
 const color = (v: unknown, fallback: string) => (typeof v === 'string' && COLOR.test(v) ? v.toLowerCase() : fallback)
 

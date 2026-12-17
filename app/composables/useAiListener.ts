@@ -2,6 +2,12 @@
 // Let op: in Chrome/Edge gaat het geluid naar Google/Microsoft voor de herkenning.
 // Woorden, taal en telwijze komen uit de instellingen.
 
+// Nog niet in de standaard DOM-types; Chrome/Edge kennen alleen de webkit-variant
+type SpeechWindow = Window & {
+  SpeechRecognition?: new () => any
+  webkitSpeechRecognition?: new () => any
+}
+
 export function useAiListener(onDetect: (topicId: string, transcript: string) => void) {
   const { settings, resolved } = useSettings()
   const supported = ref(false)
@@ -21,14 +27,14 @@ export function useAiListener(onDetect: (topicId: string, transcript: string) =>
   const counted = new Map<string, number>()
 
   onMounted(() => {
-    const w = window as any
+    const w: SpeechWindow = window
     supported.value = !!(w.SpeechRecognition || w.webkitSpeechRecognition)
   })
 
   function create() {
-    const w = window as any
+    const w: SpeechWindow = window
     const Recognition = w.SpeechRecognition || w.webkitSpeechRecognition
-    const r = new Recognition()
+    const r = new Recognition!()
     r.continuous = true
     r.interimResults = true
     r.lang = language.value

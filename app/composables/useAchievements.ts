@@ -32,7 +32,7 @@ function sanitizeFlags(raw: unknown): Partial<Record<FlagKey, number>> {
   const out: Partial<Record<FlagKey, number>> = {}
   if (!raw || typeof raw !== 'object') return out
   for (const k of ['undo', 'transfer', 'safeMode', 'doubleHit', 'resetRoulette'] as FlagKey[]) {
-    const v = (raw as Record<string, unknown>)[k]
+    const v: unknown = Reflect.get(raw, k)
     if (typeof v === 'number' && Number.isFinite(v)) out[k] = v
   }
   return out
