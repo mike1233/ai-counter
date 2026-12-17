@@ -41,14 +41,23 @@ function reset() {
   if (confirm('Alles resetten? De vloeken verdwijnen (voorlopig).')) count.value = 0
 }
 
-// Spatiebalk of "a" telt ook
-defineShortcuts({ a: increment })
+const transferOpen = ref(false)
+
+// Spatiebalk of "a" telt ook, behalve als er een venster open is of je aan het typen bent
+const isTyping = (t: EventTarget | null) =>
+  t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)
+const modalOpen = () => transferOpen.value || !!document.querySelector('[role="dialog"]')
+
+defineShortcuts({
+  a: () => {
+    if (!modalOpen()) increment()
+  }
+})
 function onKeydown(e: KeyboardEvent) {
   // Op een gefocuste knop doet de browser zelf al een klik bij spatie
-  if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
-    e.preventDefault()
-    increment()
-  }
+  if (e.code !== 'Space' || e.target instanceof HTMLButtonElement || isTyping(e.target) || modalOpen()) return
+  e.preventDefault()
+  increment()
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
@@ -194,7 +203,12 @@ const drops = computed(() => {
             <UButton variant="ghost" color="neutral" icon="i-lucide-rotate-ccw" @click="reset">
               Reset
             </UButton>
+            <UButton variant="ghost" color="neutral" icon="i-lucide-qr-code" @click="transferOpen = true">
+              Overzetten
+            </UButton>
           </div>
+
+          <TransferModal v-model:open="transferOpen" />
 
           <p class="text-xs text-dimmed">
             Tip: spatiebalk of <UKbd>A</UKbd> telt ook
