@@ -21,6 +21,7 @@ export function useBingo() {
   const trophies = useAchievements()
   const toast = useToast()
   const sound = useSound()
+  const meeting = useMeeting()
 
   if (import.meta.client && !initialized) {
     initialized = true
@@ -61,6 +62,7 @@ export function useBingo() {
     trophies.flag('bingo')
     if (full) trophies.flag('fullCard')
     sound.play('bingo')
+    meeting.noteBingo()
     celebration.value = { topicId, topicName, lines: Math.max(newLines, 0), full, at: Date.now() }
     toast.add({
       title: full ? '🎉 VOLLE KAART! 🎉' : newLines > 1 ? `BINGO ×${newLines}!` : 'BINGO!',

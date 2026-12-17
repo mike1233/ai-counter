@@ -5,6 +5,7 @@ const { settings, resolved } = useSettings()
 const trophies = useAchievements()
 const bingo = useBingo()
 const sound = useSound()
+const meeting = useMeeting()
 const toast = useToast()
 
 const texts = computed(() => activeTopic.value.texts)
@@ -41,6 +42,7 @@ function increment(topicId = activeTopic.value.id, heard?: string, source: Count
   const n = countOf(topicId) + 1
   setCount(topicId, n)
   trophies.record(topicId, heard ? 'mic' : source)
+  meeting.record(topicId)
 
   const isActive = topicId === activeTopic.value.id
   if (!isActive) flash(topicId)
@@ -97,6 +99,7 @@ function undo() {
   if (count.value > 0) {
     setCount(activeTopic.value.id, count.value - 1)
     sound.play('undo')
+    meeting.unrecord(activeTopic.value.id)
     trophies.flag('undo')
   }
 }
@@ -116,6 +119,28 @@ const transferOpen = ref(false)
 const settingsOpen = ref(false)
 const trophiesOpen = ref(false)
 const bingoOpen = ref(false)
+const meetingOpen = ref(false)
+
+// Lopende meeting: klok en stand voor de balk onderaan
+const meetingNow = ref(Date.now())
+watchEffect(onCleanup => {
+  if (!meeting.active.value) return
+  meetingNow.value = Date.now()
+  const timer = setInterval(() => (meetingNow.value = Date.now()), 1000)
+  onCleanup(() => clearInterval(timer))
+})
+const meetingClock = computed(() =>
+  meeting.active.value ? formatDuration(meetingDuration(meeting.active.value, meetingNow.value)) : ''
+)
+const meetingTally = computed(() => {
+  const m = meeting.active.value
+  if (!m) return ''
+  const counts = meetingCounts(m)
+  return topics.value
+    .filter(t => counts[t.id])
+    .map(t => `${counts[t.id]}× ${t.name}`)
+    .join(' · ')
+})
 
 let lastMic = { text: '', topic: '', t: 0 }
 const mic = useAiListener((topicId, heard) => {
@@ -135,6 +160,7 @@ const modalOpen = () =>
   settingsOpen.value ||
   trophiesOpen.value ||
   bingoOpen.value ||
+  meetingOpen.value ||
   !!document.querySelector('[role="dialog"]')
 const shortcutsOn = computed(() => settings.value.behavior.shortcuts)
 const lastShortcut = computed(() => Math.min(topics.value.length, MAX_TOPICS))
@@ -451,6 +477,18 @@ const drops = computed(() => {
 
     <!-- Vaste balk onderaan: bediening (buiten de vloeken) -->
     <footer class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 p-3">
+      <button
+        v-if="meeting.active.value"
+        type="button"
+        class="pointer-events-auto flex max-w-[min(36rem,calc(100vw-1.5rem))] items-center gap-2 rounded-full border border-default bg-default/90 px-3 py-1 text-sm shadow backdrop-blur"
+        @click="meetingOpen = true"
+      >
+        <span class="size-2 shrink-0 animate-pulse rounded-full bg-error" />
+        <span class="truncate font-medium">{{ meeting.active.value.name }}</span>
+        <span class="tabular-nums text-muted">{{ meetingClock }}</span>
+        <span v-if="meetingTally" class="truncate text-muted">· {{ meetingTally }}</span>
+      </button>
+
       <div
         v-if="mic.listening.value || mic.error.value"
         class="pointer-events-auto max-w-[min(36rem,calc(100vw-1.5rem))] rounded-lg border border-default bg-default/90 px-3 py-1.5 text-center shadow backdrop-blur"
@@ -514,6 +552,17 @@ const drops = computed(() => {
             @click="sound.enabled.value = !sound.enabled.value"
           />
         </UTooltip>
+        <UTooltip :text="meeting.active.value ? 'Meeting stoppen of bekijken' : 'Meeting-modus'">
+          <UButton
+            :variant="meeting.active.value ? 'soft' : 'ghost'"
+            :color="meeting.active.value ? 'error' : 'neutral'"
+            icon="i-lucide-timer"
+            aria-label="Meeting-modus"
+            @click="meetingOpen = true"
+          >
+            <span v-if="meeting.active.value" class="tabular-nums">{{ meetingClock }}</span>
+          </UButton>
+        </UTooltip>
         <UTooltip text="Buzzword-bingo">
           <UButton
             variant="ghost"
@@ -550,6 +599,7 @@ const drops = computed(() => {
     <SettingsPanel v-model:open="settingsOpen" />
     <TrophyCabinet v-model:open="trophiesOpen" />
     <BingoCard v-model:open="bingoOpen" />
+    <MeetingPanel v-model:open="meetingOpen" />
     <BingoConfetti />
     <AchievementPopup />
   </UApp>

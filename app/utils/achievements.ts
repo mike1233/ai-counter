@@ -19,7 +19,17 @@ export interface CountEvent {
 }
 
 // Eenmalige gebeurtenissen die niet uit de tellers af te leiden zijn
-export const flagKeys = ['undo', 'transfer', 'safeMode', 'doubleHit', 'resetRoulette', 'bingo', 'fullCard'] as const
+export const flagKeys = [
+  'undo',
+  'transfer',
+  'safeMode',
+  'doubleHit',
+  'resetRoulette',
+  'bingo',
+  'fullCard',
+  'meeting',
+  'cleanMeeting'
+] as const
 export type FlagKey = (typeof flagKeys)[number]
 
 export interface AchievementContext {
@@ -153,6 +163,13 @@ export const achievements: AchievementDef[] = [
     check: ctx => ctx.customCurseCount > 0
   },
   {
+    id: 'minutes',
+    name: 'Notulist',
+    description: 'Een meeting afgerond in de meeting-modus.',
+    tier: 'bronze',
+    check: ctx => !!ctx.flags.meeting
+  },
+  {
     id: 'safe-mode',
     name: 'Kantoorveilig',
     description: 'De kantoorveilige modus aangezet. Er keek zeker iemand mee.',
@@ -277,6 +294,14 @@ export const achievements: AchievementDef[] = [
     description: 'Alle 25 vakjes van een bingokaart aangekruist.',
     tier: 'gold',
     check: ctx => !!ctx.flags.fullCard
+  },
+  {
+    id: 'clean-meeting',
+    name: 'Een wonder',
+    description: 'Een meeting van minstens 10 minuten zonder één telling.',
+    tier: 'gold',
+    secret: true,
+    check: ctx => !!ctx.flags.cleanMeeting
   },
   {
     id: 'reset-roulette',
