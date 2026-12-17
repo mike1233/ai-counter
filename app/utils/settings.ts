@@ -3,7 +3,7 @@
 // De composable useSettings() gebruikt dit en regelt opslag en wijzigingen.
 
 import { builtInTopics, curses, genericTopic, MAX_TOPICS, textListKeys, textStringKeys, topicIcons } from './content'
-import type { CurseKey, TopicDefaults, TopicTexts } from './content'
+import type { TopicDefaults, TopicTexts } from './content'
 import { listenLanguages, normalizeTranscript } from './speech'
 import { MAX_CUSTOM_CURSES, sanitizeCustomCurse, splitEmoji } from './customCurses'
 import type { CustomCurse } from './customCurses'
@@ -137,7 +137,7 @@ export function resolveTopic(config: TopicConfig, customCurses: CustomCurse[] = 
         at: config.curses[c.key]?.at ?? c.at,
         enabled: config.curses[c.key]?.enabled ?? true
       }))
-      .sort((a, b) => a.at - b.at),
+      .toSorted((a, b) => a.at - b.at),
     builtIn: builtInTopics.some(t => t.id === config.id),
     defaults: d,
     config

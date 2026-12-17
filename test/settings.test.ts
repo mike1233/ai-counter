@@ -104,7 +104,7 @@ describe('sanitizeSettings: eigen vloeken', () => {
     const s = sanitizeSettings({ customCurses: [{ id: 'c-x', name: 'X', at: 2, effects: [] }] })
     const po = resolveTopic(s.topics[1]!, s.customCurses)
     const ats = po.curses.map(c => c.at)
-    expect(ats).toEqual([...ats].sort((a, b) => a - b))
+    expect(ats).toEqual(ats.toSorted((a, b) => a - b))
     expect(po.curses.some(c => c.key === 'c-x' && c.at === 2)).toBe(true)
   })
 })

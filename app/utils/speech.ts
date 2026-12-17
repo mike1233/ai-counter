@@ -20,7 +20,7 @@ const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // Woorden moeten al genormaliseerd zijn. Langste eerst, zodat "ee ai" één keer telt en niet ook als "ai".
 function buildPattern(words: string[]) {
-  const list = [...new Set(words.filter(Boolean))].sort((a, b) => b.length - a.length)
+  const list = [...new Set(words.filter(Boolean))].toSorted((a, b) => b.length - a.length)
   if (!list.length) return null
   return new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map(escapeRegExp).join('|')})(?![\\p{L}\\p{N}])`, 'gu')
 }

@@ -24,7 +24,7 @@ function sanitizeHistory(raw: unknown): CountEvent[] {
       && typeof e.t === 'number' && Number.isFinite(e.t)
       && typeof e.topic === 'string' && /^[a-z0-9-]{1,40}$/.test(e.topic)
       && ['click', 'key', 'mic'].includes(e.source))
-    .sort((a, b) => a.t - b.t)
+    .toSorted((a, b) => a.t - b.t)
     .slice(-MAX_HISTORY)
 }
 

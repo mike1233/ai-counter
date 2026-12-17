@@ -24,7 +24,7 @@ const rows = computed(() => {
         progress: p && p.target > 0 ? p : null
       }
     })
-    .sort((x, y) => {
+    .toSorted((x, y) => {
       if (x.at && y.at) return y.at - x.at
       if (x.at) return -1
       if (y.at) return 1

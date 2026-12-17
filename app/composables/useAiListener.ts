@@ -14,8 +14,6 @@ export function useAiListener(onDetect: (topicId: string, transcript: string) =>
     get: () => settings.value.mic.language,
     set: (v: string) => { settings.value.mic.language = v }
   })
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let recognition: any = null
   let session = 0
   // Hoeveel er per uitspraak al geteld is; de tussentijdse tekst verandert steeds,
@@ -23,13 +21,11 @@ export function useAiListener(onDetect: (topicId: string, transcript: string) =>
   const counted = new Map<string, number>()
 
   onMounted(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const w = window as any
     supported.value = !!(w.SpeechRecognition || w.webkitSpeechRecognition)
   })
 
   function create() {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const w = window as any
     const Recognition = w.SpeechRecognition || w.webkitSpeechRecognition
     const r = new Recognition()
@@ -37,13 +33,11 @@ export function useAiListener(onDetect: (topicId: string, transcript: string) =>
     r.interimResults = true
     r.lang = language.value
 
-    r.onstart = () => {
+    r.addEventListener('start', () => {
       session++
       counted.clear()
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    r.onresult = (event: any) => {
+    })
+    r.addEventListener('result', (event: any) => {
       let text = ''
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const piece: string = event.results[i][0].transcript
@@ -61,10 +55,8 @@ export function useAiListener(onDetect: (topicId: string, transcript: string) =>
         }
       }
       transcript.value = text.trim()
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    r.onerror = (event: any) => {
+    })
+    r.addEventListener('error', (event: any) => {
       if (event.error === 'no-speech' || event.error === 'aborted') return
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         error.value = 'Geen toegang tot de microfoon. Sta het toe in de adresbalk.'
@@ -74,10 +66,10 @@ export function useAiListener(onDetect: (topicId: string, transcript: string) =>
       } else {
         error.value = `Spraakherkenning: ${event.error}`
       }
-    }
+    })
 
     // De browser stopt vanzelf na stilte of na een minuut: herstarten zolang we luisteren
-    r.onend = () => {
+    r.addEventListener('end', () => {
       if (listening.value && recognition === r) {
         setTimeout(() => {
           if (listening.value && recognition === r) {
@@ -89,7 +81,7 @@ export function useAiListener(onDetect: (topicId: string, transcript: string) =>
           }
         }, 250)
       }
-    }
+    })
 
     return r
   }
