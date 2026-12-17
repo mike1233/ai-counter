@@ -1,0 +1,271 @@
+<script setup lang="ts">
+const { count, has, unlocked, next, progressToNext, chaos } = useCurses()
+const toast = useToast()
+
+function increment() {
+  count.value++
+
+  const newCurse = curses.find(c => c.at === count.value)
+  if (newCurse) {
+    toast.add({
+      title: `Nieuwe vloek: ${newCurse.name}`,
+      icon: 'i-lucide-skull',
+      color: 'error'
+    })
+  } else {
+    toast.add({
+      title: quotes[Math.floor(Math.random() * quotes.length)],
+      description: `AI-suggestie #${count.value}`,
+      icon: 'i-lucide-bot',
+      color: 'neutral',
+      duration: 2500
+    })
+  }
+}
+
+function undo() {
+  if (count.value > 0) count.value--
+}
+
+function reset() {
+  if (confirm('Alles resetten? De vloeken verdwijnen (voorlopig).')) count.value = 0
+}
+
+// Spatiebalk of "a" telt ook
+defineShortcuts({ a: increment })
+function onKeydown(e: KeyboardEvent) {
+  // Op een gefocuste knop doet de browser zelf al een klik bij spatie
+  if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
+    e.preventDefault()
+    increment()
+  }
+}
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+
+const display = computed(() => has('roman') ? toRoman(count.value) : String(count.value))
+
+const buttonLabel = computed(() =>
+  buttonLabels[Math.min(Math.floor(count.value / 15), buttonLabels.length - 1)]
+)
+
+const counterStyle = computed(() => ({
+  transform: has('tilt') ? `rotate(${Math.min(count.value * 0.8, 25)}deg)` : undefined,
+  fontSize: `${6 + chaos.value * 4}rem`
+}))
+
+const rootClasses = computed(() => ({
+  'curse-comic': has('comic'),
+  'curse-puke': has('puke'),
+  'curse-disco': has('disco')
+}))
+
+const robotCursor = `url("data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><text y="26" font-size="26">🤖</text></svg>'
+)}") 16 16, auto`
+
+// Deterministische "random" waarden zodat druppels niet verspringen bij elke klik
+const rand = (i: number, salt: number) => {
+  const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453
+  return x - Math.floor(x)
+}
+const drops = computed(() => {
+  if (!has('rain')) return []
+  const amount = Math.min((count.value - 12) * 2, 60)
+  return Array.from({ length: amount }, (_, i) => ({
+    left: `${rand(i, 1) * 100}%`,
+    duration: `${3 + rand(i, 2) * 5}s`,
+    delay: `${-rand(i, 3) * 8}s`,
+    size: `${1 + rand(i, 4) * 1.5}rem`,
+    emoji: ['🤖', '✨', '🧠', '💸', '🔮'][Math.floor(rand(i, 5) * 5)]
+  }))
+})
+</script>
+
+<template>
+  <UApp>
+    <div
+      class="relative min-h-screen overflow-hidden transition-colors duration-700"
+      :class="rootClasses"
+      :style="{ cursor: has('cursor') ? robotCursor : undefined }"
+    >
+      <!-- Lichtkrant -->
+      <div v-if="has('marquee')" class="marquee bg-yellow-300 text-black font-black py-1 overflow-hidden whitespace-nowrap">
+        <span>AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨&nbsp;</span>
+      </div>
+
+      <!-- Emoji-regen -->
+      <div v-if="drops.length" class="pointer-events-none absolute inset-0 overflow-hidden">
+        <span
+          v-for="(d, i) in drops"
+          :key="i"
+          class="drop absolute -top-10"
+          :style="{ left: d.left, animationDuration: d.duration, animationDelay: d.delay, fontSize: d.size }"
+        >{{ d.emoji }}</span>
+      </div>
+
+      <div v-if="has('nice')" class="nice absolute top-16 right-8 text-4xl font-black text-pink-500">
+        nice
+      </div>
+
+      <div :class="{ 'curse-ascend': has('ascend') }">
+        <main
+          class="relative z-10 mx-auto flex max-w-2xl flex-col items-center gap-8 px-6 py-16 text-center"
+          :class="{ 'curse-wobble': has('wobble') }"
+        >
+          <div>
+            <h1 class="text-4xl font-bold" :class="{ 'curse-flip': has('flip') }">
+              AI-teller
+            </h1>
+            <p class="mt-2 text-muted" :class="{ 'curse-mirror': has('mirror') }">
+              Hoe vaak iemand "gewoon AI" als oplossing aandroeg
+            </p>
+          </div>
+
+          <div
+            class="counter font-black tabular-nums leading-none transition-transform duration-500"
+            :class="{ 'curse-glitch': has('glitch') }"
+            :style="counterStyle"
+          >
+            {{ display }}
+          </div>
+
+          <div :class="{ 'curse-jitter': has('jitter') }">
+            <UButton
+              size="xl"
+              color="primary"
+              icon="i-lucide-bot"
+              class="px-8 py-4 text-xl"
+              @click="increment"
+            >
+              {{ buttonLabel }}
+            </UButton>
+          </div>
+
+          <div class="w-full max-w-sm space-y-2">
+            <template v-if="next">
+              <p class="text-sm text-muted">
+                Volgende vloek bij {{ next.at }}
+              </p>
+              <UProgress :model-value="progressToNext" color="error" />
+            </template>
+            <p v-else class="text-sm font-bold text-error">
+              Er is geen redding meer.
+            </p>
+          </div>
+
+          <div v-if="unlocked.length" class="flex flex-wrap justify-center gap-2">
+            <UBadge
+              v-for="c in unlocked"
+              :key="c.key"
+              color="error"
+              variant="subtle"
+              icon="i-lucide-skull"
+            >
+              {{ c.name }}
+            </UBadge>
+          </div>
+
+          <div class="flex gap-2">
+            <UButton variant="ghost" color="neutral" icon="i-lucide-undo-2" @click="undo">
+              -1
+            </UButton>
+            <UButton variant="ghost" color="neutral" icon="i-lucide-rotate-ccw" @click="reset">
+              Reset
+            </UButton>
+          </div>
+
+          <p class="text-xs text-dimmed">
+            Tip: spatiebalk of <UKbd>A</UKbd> telt ook
+          </p>
+        </main>
+      </div>
+    </div>
+  </UApp>
+</template>
+
+<style>
+.curse-comic,
+.curse-comic * {
+  font-family: 'Comic Sans MS', 'Comic Neue', 'Chalkboard SE', cursive !important;
+}
+
+.curse-puke {
+  background: linear-gradient(135deg, #9acd32, #c6e05a 40%, #8b8000 100%);
+  color: #2b1d00;
+}
+
+.curse-disco {
+  animation: disco 3s linear infinite;
+}
+@keyframes disco {
+  to { filter: hue-rotate(360deg); }
+}
+
+.marquee span {
+  display: inline-block;
+  padding-left: 100%;
+  animation: marquee 12s linear infinite;
+}
+@keyframes marquee {
+  to { transform: translateX(-100%); }
+}
+
+.drop {
+  animation-name: fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes fall {
+  to { transform: translateY(110vh) rotate(720deg); }
+}
+
+.curse-jitter {
+  animation: jitter 0.15s steps(2) infinite;
+}
+@keyframes jitter {
+  0% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(2px, -1px) rotate(1deg); }
+  50% { transform: translate(-2px, 1px) rotate(-1deg); }
+  75% { transform: translate(1px, 2px) rotate(0.5deg); }
+}
+
+.curse-wobble {
+  animation: wobble 4s ease-in-out infinite;
+}
+@keyframes wobble {
+  0%, 100% { transform: rotate(-1.5deg) skewX(-2deg); }
+  50% { transform: rotate(1.5deg) skewX(2deg); }
+}
+
+.curse-mirror {
+  transform: scaleX(-1);
+}
+
+.curse-flip {
+  transform: rotate(180deg);
+}
+
+.curse-glitch {
+  text-shadow: -4px 0 rgb(255 0 80 / 0.8), 4px 0 rgb(0 220 255 / 0.8);
+  animation: glitch 1.2s steps(1) infinite;
+}
+@keyframes glitch {
+  0%, 100% { text-shadow: -4px 0 rgb(255 0 80 / 0.8), 4px 0 rgb(0 220 255 / 0.8); }
+  50% { text-shadow: 4px 2px rgb(255 0 80 / 0.8), -4px -2px rgb(0 220 255 / 0.8); }
+}
+
+.nice {
+  animation: nice 1s ease-in-out infinite alternate;
+}
+@keyframes nice {
+  to { transform: scale(1.3) rotate(-10deg); }
+}
+
+.curse-ascend {
+  animation: ascend 40s linear infinite;
+}
+@keyframes ascend {
+  to { transform: rotate(360deg); }
+}
+</style>
