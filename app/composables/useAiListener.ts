@@ -1,41 +1,26 @@
 // Luistert via de microfoon naar "AI" met de Web Speech API van de browser.
 // Let op: in Chrome/Edge gaat het geluid naar Google/Microsoft voor de herkenning.
-
-export const listenLanguages = [
-  { label: 'Nederlands', value: 'nl-NL' },
-  { label: 'English', value: 'en-US' }
-]
-
-// Varianten zoals de herkenning "AI" uitschrijft, in beide talen.
-// De tekst wordt eerst genormaliseerd: kleine letters, "a.i." → "ai", leestekens weg.
-const AI_PATTERN = /\b(ai|a i|ee ai|ei ai|eh ai|artificial intelligence|kunstmatige intelligentie)\b/
-
-export function normalizeTranscript(text: string) {
-  return text
-    .toLowerCase()
-    .replace(/\ba\.\s?i\.?/g, 'ai')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-export function mentionsAi(text: string) {
-  return AI_PATTERN.test(normalizeTranscript(text))
-}
+// Woorden, taal en telwijze komen uit de instellingen.
 
 export function useAiListener(onDetect: (transcript: string) => void) {
+  const { settings, resolved } = useSettings()
   const supported = ref(false)
   const listening = ref(false)
-  const language = ref('nl-NL')
   const transcript = ref('')
-  const lastHit = ref('')
   const error = ref('')
+
+  // Taal staat in de instellingen, zodat hij onthouden wordt
+  const language = computed({
+    get: () => settings.value.mic.language,
+    set: (v: string) => { settings.value.mic.language = v }
+  })
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let recognition: any = null
   let session = 0
-  // Per uitspraak hooguit één keer tellen, ook als de tussentijdse tekst steeds verandert
-  const counted = new Set<string>()
+  // Hoeveel er per uitspraak al geteld is; de tussentijdse tekst verandert steeds,
+  // dus we tellen alleen wat erbij komt
+  const counted = new Map<string, number>()
 
   onMounted(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -64,10 +49,12 @@ export function useAiListener(onDetect: (transcript: string) => void) {
         const piece: string = event.results[i][0].transcript
         text += piece
         const key = `${session}:${i}`
-        if (!counted.has(key) && mentionsAi(piece)) {
-          counted.add(key)
-          lastHit.value = piece.trim()
-          onDetect(piece.trim())
+        let hits = countMentions(piece, resolved.value.micWords)
+        if (settings.value.mic.mode === 'utterance') hits = Math.min(hits, 1)
+        const already = counted.get(key) ?? 0
+        if (hits > already) {
+          counted.set(key, hits)
+          for (let n = already; n < hits; n++) onDetect(piece.trim())
         }
       }
       transcript.value = text.trim()
@@ -139,5 +126,5 @@ export function useAiListener(onDetect: (transcript: string) => void) {
 
   onUnmounted(stop)
 
-  return { supported, listening, language, transcript, lastHit, error, toggle, start, stop }
+  return { supported, listening, language, transcript, error, toggle, start, stop }
 }

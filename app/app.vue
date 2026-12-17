@@ -1,14 +1,38 @@
 <script setup lang="ts">
-const { count, has, unlocked, next, progressToNext, chaos } = useCurses()
+const { count, has, unlocked, next, progressToNext, chaos, safeMode, curseUnlockedAt } = useCurses()
 const toast = useToast()
+
+const { settings, resolved } = useSettings()
+const texts = computed(() => resolved.value.texts)
+const intensity = computed(() => resolved.value.intensity)
+useHead({ title: () => texts.value.title })
+
+// Hoofdkleur uit de instellingen live doorzetten naar Nuxt UI
+const appConfig = useAppConfig()
+watchEffect(() => {
+  appConfig.ui.colors.primary = resolved.value.appearance.primary
+})
 
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!
 
 function increment(heard?: string) {
   count.value++
 
-  const newCurse = curses.find(c => c.at === count.value)
-  if (heard && !newCurse) {
+  const newCurse = curseUnlockedAt(count.value)
+  const toastMode = settings.value.behavior.toasts
+  if (toastMode === 'none') return
+
+  if (newCurse) {
+    toast.add({
+      title: `Nieuwe vloek: ${newCurse.name}`,
+      icon: 'i-lucide-skull',
+      color: 'error'
+    })
+    return
+  }
+  if (toastMode === 'curses') return
+
+  if (heard) {
     toast.add({
       title: `🎤 „${heard}"`,
       description: `Gehoord! AI-suggestie #${count.value}`,
@@ -16,25 +40,17 @@ function increment(heard?: string) {
       color: 'warning',
       duration: 3000
     })
-    return
-  }
-  if (newCurse) {
-    toast.add({
-      title: `Nieuwe vloek: ${newCurse.name}`,
-      icon: 'i-lucide-skull',
-      color: 'error'
-    })
   } else if (has('hacked')) {
     toast.add({
-      title: pick(trollQuotes),
-      description: `@${pick(trollNames)} · ${Math.floor(Math.random() * 9000 + 1000)} likes`,
+      title: pick(texts.value.trollQuotes),
+      description: `@${pick(texts.value.trollNames)} · ${Math.floor(Math.random() * 9000 + 1000)} likes`,
       icon: 'i-lucide-skull',
       color: 'success',
       duration: 2500
     })
   } else {
     toast.add({
-      title: quotes[Math.floor(Math.random() * quotes.length)],
+      title: pick(texts.value.quotes),
       description: `AI-suggestie #${count.value}`,
       icon: 'i-lucide-bot',
       color: 'neutral',
@@ -52,20 +68,24 @@ function reset() {
 }
 
 const transferOpen = ref(false)
+const settingsOpen = ref(false)
 
 const mic = useAiListener(heard => increment(heard))
 
 // Spatiebalk of "a" telt ook, behalve als er een venster open is of je aan het typen bent
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)
-const modalOpen = () => transferOpen.value || !!document.querySelector('[role="dialog"]')
+const modalOpen = () => transferOpen.value || settingsOpen.value || !!document.querySelector('[role="dialog"]')
+
+const shortcutsOn = computed(() => settings.value.behavior.shortcuts)
 
 defineShortcuts({
   a: () => {
-    if (!modalOpen()) increment()
+    if (shortcutsOn.value && !modalOpen()) increment()
   }
 })
 function onKeydown(e: KeyboardEvent) {
+  if (!shortcutsOn.value) return
   // Op een gefocuste knop doet de browser zelf al een klik bij spatie
   if (e.code !== 'Space' || e.target instanceof HTMLButtonElement || isTyping(e.target) || modalOpen()) return
   e.preventDefault()
@@ -76,14 +96,23 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 const display = computed(() => has('roman') ? toRoman(count.value) : String(count.value))
 
-const buttonLabel = computed(() =>
-  buttonLabels[Math.min(Math.floor(count.value / 15), buttonLabels.length - 1)]
-)
+const buttonLabel = computed(() => {
+  const labels = texts.value.buttonLabels
+  return safeMode.value ? labels[0] : labels[Math.min(Math.floor(count.value / 15), labels.length - 1)]
+})
 
 const counterStyle = computed(() => ({
-  transform: has('tilt') ? `rotate(${Math.min(count.value * 0.8, 25)}deg)` : undefined,
-  fontSize: `${6 + chaos.value * 4}rem`
+  transform: has('tilt') ? `rotate(${Math.min(count.value * 0.8, intensity.value.tiltMax)}deg)` : undefined,
+  fontSize: `${(6 + chaos.value * 4) * resolved.value.appearance.counterScale}rem`
 }))
+
+const rootStyle = computed(() => ({
+  cursor: has('cursor') ? robotCursor : undefined,
+  animationDuration: has('disco') ? `${intensity.value.discoSeconds}s` : undefined
+}))
+
+// Lichtkrant: tekst een paar keer herhalen zodat de balk vol loopt
+const marqueeText = computed(() => Array(6).fill(texts.value.marquee).join(' ') + ' ')
 
 const rootClasses = computed(() => ({
   'curse-comic': has('comic'),
@@ -103,7 +132,7 @@ const rand = (i: number, salt: number) => {
 }
 const drops = computed(() => {
   if (!has('rain')) return []
-  const amount = Math.min((count.value - 12) * 2, 60)
+  const amount = Math.max(0, Math.min((count.value - 12) * 2, intensity.value.rainMax))
   return Array.from({ length: amount }, (_, i) => ({
     left: `${rand(i, 1) * 100}%`,
     duration: `${3 + rand(i, 2) * 5}s`,
@@ -119,17 +148,17 @@ const drops = computed(() => {
     <div
       class="relative min-h-screen overflow-hidden transition-colors duration-700"
       :class="rootClasses"
-      :style="{ cursor: has('cursor') ? robotCursor : undefined }"
+      :style="rootStyle"
     >
       <!-- Lichtkrant -->
       <div v-if="has('marquee')" class="marquee bg-yellow-300 text-black font-black py-1 overflow-hidden whitespace-nowrap">
-        <span>AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨&nbsp;</span>
+        <span>{{ marqueeText }}</span>
       </div>
 
       <!-- Gehackt -->
       <template v-if="has('hacked')">
         <div class="hacked-banner relative z-20 bg-black py-2 font-mono text-sm font-bold text-green-400">
-          ☠ HACKED BY TROLL FARM ☠ ВЗЛОМАНО ☠ ВАШ ИИ ТЕПЕРЬ НАШ ИИ ☠
+          {{ texts.hackBanner }}
         </div>
         <div class="scanlines pointer-events-none fixed inset-0 z-30" />
       </template>
@@ -148,19 +177,20 @@ const drops = computed(() => {
         nice
       </div>
 
-      <div :class="{ 'curse-ascend': has('ascend') }">
+      <div
+        :class="{ 'curse-ascend': has('ascend') }"
+        :style="has('ascend') ? { animationDuration: `${intensity.ascendSeconds}s` } : undefined"
+      >
         <main
           class="relative z-10 mx-auto flex max-w-2xl flex-col items-center gap-8 px-6 py-16 text-center"
           :class="{ 'curse-wobble': has('wobble') }"
         >
           <div>
             <h1 class="text-4xl font-bold" :class="{ 'curse-flip': has('flip') }">
-              {{ has('hacked') ? 'ИИ-СЧЁТЧИК' : 'AI-teller' }}
+              {{ has('hacked') ? texts.hackedTitle : texts.title }}
             </h1>
             <p class="mt-2 text-muted" :class="{ 'curse-mirror': has('mirror') }">
-              {{ has('hacked')
-                ? 'Сколько раз кто-то предложил «просто ИИ»'
-                : 'Hoe vaak iemand "gewoon AI" als oplossing aandroeg' }}
+              {{ has('hacked') ? texts.hackedSubtitle : texts.subtitle }}
             </p>
           </div>
 
@@ -218,13 +248,17 @@ const drops = computed(() => {
           </div>
 
           <div class="w-full max-w-sm space-y-2">
-            <template v-if="next">
+            <p v-if="safeMode" class="text-sm text-muted">
+              <UIcon name="i-lucide-shield-check" class="align-middle text-success" />
+              Kantoorveilige modus: vloeken staan uit
+            </p>
+            <template v-else-if="next">
               <p class="text-sm text-muted">
                 Volgende vloek bij {{ next.at }}
               </p>
               <UProgress :model-value="progressToNext" color="error" />
             </template>
-            <p v-else class="text-sm font-bold text-error">
+            <p v-else-if="unlocked.length" class="text-sm font-bold text-error">
               Er is geen redding meer.
             </p>
           </div>
@@ -251,11 +285,28 @@ const drops = computed(() => {
             <UButton variant="ghost" color="neutral" icon="i-lucide-qr-code" @click="transferOpen = true">
               Overzetten
             </UButton>
+            <UTooltip :text="safeMode ? 'Vloeken weer aan' : 'Kantoorveilige modus'">
+              <UButton
+                variant="ghost"
+                :color="safeMode ? 'success' : 'neutral'"
+                :icon="safeMode ? 'i-lucide-shield-check' : 'i-lucide-shield'"
+                :aria-label="safeMode ? 'Vloeken weer aan' : 'Kantoorveilige modus'"
+                @click="settings.safeMode = !settings.safeMode"
+              />
+            </UTooltip>
+            <UButton
+              variant="ghost"
+              color="neutral"
+              icon="i-lucide-settings"
+              aria-label="Instellingen"
+              @click="settingsOpen = true"
+            />
           </div>
 
           <TransferModal v-model:open="transferOpen" />
+          <SettingsPanel v-model:open="settingsOpen" />
 
-          <p class="text-xs text-dimmed">
+          <p v-if="shortcutsOn" class="text-xs text-dimmed">
             Tip: spatiebalk of <UKbd>A</UKbd> telt ook
           </p>
         </main>

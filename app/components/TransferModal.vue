@@ -4,18 +4,37 @@ import { renderSVG } from 'uqr'
 const open = defineModel<boolean>('open', { default: false })
 
 const { count } = useCurses()
+const { settings, replaceAll } = useSettings()
 const toast = useToast()
 
 // --- Versturen ---
-// De link en code leggen de stand vast op het moment dat je het venster opent
+const includeSettings = ref(false)
+// De stand vastleggen op het moment dat je het venster opent
 const snapshot = ref(0)
+const code = ref('')
+const link = ref('')
+
 watch(open, (isOpen) => {
   if (isOpen) snapshot.value = count.value
 })
 
-const link = computed(() => (open.value ? transferLink(snapshot.value) : ''))
-const code = computed(() => (open.value ? encodeTransfer(snapshot.value) : ''))
-const qrSvg = computed(() => (link.value ? renderSVG(link.value, { border: 2 }) : ''))
+// Code opnieuw maken als het venster opent of het vinkje verandert (async door compressie)
+watch([open, includeSettings], async () => {
+  if (!open.value) return
+  const c = await encodeTransfer(snapshot.value, includeSettings.value ? toRaw(settings.value) : undefined)
+  code.value = c
+  link.value = transferLinkFor(c)
+}, { immediate: true })
+
+// Een QR-code kan maar een beperkte hoeveelheid tekst bevatten
+const qr = computed(() => {
+  if (!link.value) return { svg: '', tooLong: false }
+  try {
+    return { svg: renderSVG(link.value, { border: 2 }), tooLong: false }
+  } catch {
+    return { svg: '', tooLong: true }
+  }
+})
 
 const canShare = import.meta.client && typeof navigator.share === 'function'
 
@@ -39,22 +58,37 @@ async function share() {
 // --- Ontvangen ---
 const pasted = ref('')
 const pending = ref<TransferPayload | null>(null)
+const applyCount = ref(true)
+const applySettings = ref(true)
 
-function receive(input: string) {
-  const payload = decodeTransfer(input)
+async function receive(input: string) {
+  const payload = await decodeTransfer(input)
   if (!payload) {
     toast.add({ title: 'Dat is geen geldige AI-teller-code', icon: 'i-lucide-circle-x', color: 'error' })
     return
   }
+  applyCount.value = true
+  applySettings.value = true
   pending.value = payload
   pasted.value = ''
   open.value = false
 }
 
 function acceptPending() {
-  if (!pending.value) return
-  count.value = pending.value.count
-  toast.add({ title: `Stand overgenomen: ${pending.value.count}`, icon: 'i-lucide-check', color: 'success' })
+  const p = pending.value
+  if (!p) return
+  const done: string[] = []
+  if (applyCount.value) {
+    count.value = p.count
+    done.push(`stand ${p.count}`)
+  }
+  if (p.settings !== undefined && applySettings.value) {
+    replaceAll(p.settings)
+    done.push('instellingen')
+  }
+  if (done.length) {
+    toast.add({ title: `Overgenomen: ${done.join(' en ')}`, icon: 'i-lucide-check', color: 'success' })
+  }
   pending.value = null
 }
 
@@ -83,7 +117,7 @@ onMounted(() => {
   <UModal
     v-model:open="open"
     title="Voortgang overzetten"
-    description="Neem je stand mee naar een ander device. Er wordt niets online opgeslagen."
+    description="Neem je stand mee naar een ander device, of deel je instellingen. Er wordt niets online opgeslagen."
   >
     <template #body>
       <div class="space-y-6">
@@ -92,19 +126,33 @@ onMounted(() => {
             Versturen <span class="text-muted font-normal">(stand: {{ snapshot }})</span>
           </h3>
 
-          <div class="mx-auto w-48 rounded-lg bg-white p-1 [&>svg]:h-auto [&>svg]:w-full" v-html="qrSvg" />
-          <p class="text-center text-xs text-muted">
+          <UCheckbox
+            v-model="includeSettings"
+            label="Ook instellingen meenemen"
+            description="Vloeken, teksten, microfoonwoorden, uiterlijk. De code wordt dan langer."
+          />
+
+          <div v-if="qr.svg" class="mx-auto w-52 rounded-lg bg-white p-1 [&>svg]:h-auto [&>svg]:w-full" v-html="qr.svg" />
+          <UAlert
+            v-else-if="qr.tooLong"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-qr-code"
+            title="Te veel voor een QR-code"
+            description="Gebruik de link of de code hieronder."
+          />
+          <p v-if="qr.svg" class="text-center text-xs text-muted">
             Scan met de camera van je telefoon
           </p>
 
           <div class="flex flex-wrap gap-2">
-            <UButton icon="i-lucide-link" variant="soft" @click="copy(link, 'Link')">
+            <UButton icon="i-lucide-link" variant="soft" :disabled="!link" @click="copy(link, 'Link')">
               Kopieer link
             </UButton>
-            <UButton icon="i-lucide-clipboard" variant="soft" color="neutral" @click="copy(code, 'Code')">
+            <UButton icon="i-lucide-clipboard" variant="soft" color="neutral" :disabled="!code" @click="copy(code, 'Code')">
               Kopieer code
             </UButton>
-            <UButton v-if="canShare" icon="i-lucide-share-2" variant="soft" color="neutral" @click="share">
+            <UButton v-if="canShare" icon="i-lucide-share-2" variant="soft" color="neutral" :disabled="!link" @click="share">
               Delen
             </UButton>
           </div>
@@ -132,14 +180,14 @@ onMounted(() => {
     </template>
   </UModal>
 
-  <!-- Bevestigen voordat we de stand overschrijven -->
+  <!-- Bevestigen voordat we iets overschrijven -->
   <UModal
     :open="!!pending"
     title="Voortgang ontvangen"
     @update:open="(v: boolean) => { if (!v) pending = null }"
   >
     <template #body>
-      <div v-if="pending" class="space-y-3">
+      <div v-if="pending" class="space-y-4">
         <div class="flex items-center justify-center gap-6 text-center">
           <div>
             <div class="text-xs text-muted">
@@ -162,8 +210,19 @@ onMounted(() => {
         <p v-if="pendingAge" class="text-center text-xs text-muted">
           Code gemaakt {{ pendingAge }}
         </p>
+
+        <div class="space-y-2">
+          <UCheckbox v-model="applyCount" :label="`Stand overnemen (${pending.count})`" />
+          <UCheckbox
+            v-if="pending.settings !== undefined"
+            v-model="applySettings"
+            label="Instellingen overnemen"
+            description="Vervangt al je huidige instellingen."
+          />
+        </div>
+
         <UAlert
-          v-if="pending.count < count"
+          v-if="applyCount && pending.count < count"
           color="warning"
           variant="subtle"
           icon="i-lucide-triangle-alert"
@@ -176,7 +235,11 @@ onMounted(() => {
         <UButton color="neutral" variant="ghost" @click="pending = null">
           Annuleren
         </UButton>
-        <UButton icon="i-lucide-check" @click="acceptPending">
+        <UButton
+          icon="i-lucide-check"
+          :disabled="!applyCount && !(pending?.settings !== undefined && applySettings)"
+          @click="acceptPending"
+        >
           Overnemen
         </UButton>
       </div>
