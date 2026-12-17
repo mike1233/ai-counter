@@ -2,6 +2,8 @@
 const { count, has, unlocked, next, progressToNext, chaos } = useCurses()
 const toast = useToast()
 
+const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!
+
 function increment() {
   count.value++
 
@@ -11,6 +13,14 @@ function increment() {
       title: `Nieuwe vloek: ${newCurse.name}`,
       icon: 'i-lucide-skull',
       color: 'error'
+    })
+  } else if (has('hacked')) {
+    toast.add({
+      title: pick(trollQuotes),
+      description: `@${pick(trollNames)} · ${Math.floor(Math.random() * 9000 + 1000)} likes`,
+      icon: 'i-lucide-skull',
+      color: 'success',
+      duration: 2500
     })
   } else {
     toast.add({
@@ -57,7 +67,8 @@ const counterStyle = computed(() => ({
 const rootClasses = computed(() => ({
   'curse-comic': has('comic'),
   'curse-puke': has('puke'),
-  'curse-disco': has('disco')
+  'curse-disco': has('disco'),
+  'curse-hacked': has('hacked')
 }))
 
 const robotCursor = `url("data:image/svg+xml;utf8,${encodeURIComponent(
@@ -94,6 +105,14 @@ const drops = computed(() => {
         <span>AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨ AI IS DE OPLOSSING ✨&nbsp;</span>
       </div>
 
+      <!-- Gehackt -->
+      <template v-if="has('hacked')">
+        <div class="hacked-banner relative z-20 bg-black py-2 font-mono text-sm font-bold text-green-400">
+          ☠ HACKED BY TROLL FARM ☠ ВЗЛОМАНО ☠ ВАШ ИИ ТЕПЕРЬ НАШ ИИ ☠
+        </div>
+        <div class="scanlines pointer-events-none fixed inset-0 z-30" />
+      </template>
+
       <!-- Emoji-regen -->
       <div v-if="drops.length" class="pointer-events-none absolute inset-0 overflow-hidden">
         <span
@@ -115,10 +134,12 @@ const drops = computed(() => {
         >
           <div>
             <h1 class="text-4xl font-bold" :class="{ 'curse-flip': has('flip') }">
-              AI-teller
+              {{ has('hacked') ? 'ИИ-СЧЁТЧИК' : 'AI-teller' }}
             </h1>
             <p class="mt-2 text-muted" :class="{ 'curse-mirror': has('mirror') }">
-              Hoe vaak iemand "gewoon AI" als oplossing aandroeg
+              {{ has('hacked')
+                ? 'Сколько раз кто-то предложил «просто ИИ»'
+                : 'Hoe vaak iemand "gewoon AI" als oplossing aandroeg' }}
             </p>
           </div>
 
@@ -253,6 +274,35 @@ const drops = computed(() => {
 @keyframes glitch {
   0%, 100% { text-shadow: -4px 0 rgb(255 0 80 / 0.8), 4px 0 rgb(0 220 255 / 0.8); }
   50% { text-shadow: 4px 2px rgb(255 0 80 / 0.8), -4px -2px rgb(0 220 255 / 0.8); }
+}
+
+.curse-hacked {
+  background: #050a05;
+  color: #4ade80;
+}
+.curse-hacked .counter {
+  font-family: ui-monospace, 'Courier New', monospace !important;
+  color: #22c55e;
+}
+
+.hacked-banner {
+  text-align: center;
+  animation: blink 0.8s steps(1) infinite;
+}
+@keyframes blink {
+  50% { color: #ef4444; }
+}
+
+.scanlines {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgb(0 255 70 / 0.06) 0 2px,
+    transparent 2px 4px
+  );
+  animation: flicker 0.2s steps(2) infinite;
+}
+@keyframes flicker {
+  50% { opacity: 0.6; }
 }
 
 .nice {

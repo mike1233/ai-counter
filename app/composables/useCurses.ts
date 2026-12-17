@@ -14,6 +14,7 @@ export const curses = [
   { at: 35, key: 'roman', name: 'Romeinse cijfers' },
   { at: 42, key: 'glitch', name: 'Chromatische aberratie' },
   { at: 50, key: 'flip', name: 'Titel op z\'n kop' },
+  { at: 67, key: 'hacked', name: 'Gehackt door een Russische trollenfabriek' },
   { at: 69, key: 'nice', name: 'nice' },
   { at: 100, key: 'ascend', name: 'Ascensie' }
 ] as const
@@ -34,6 +35,20 @@ export const quotes = [
   'Gewoon even fine-tunen.',
   'Misschien moet de AI de AI aansturen.'
 ]
+
+// Vanaf de 'hacked'-vloek nemen de bots de toasts over
+export const trollQuotes = [
+  'Очень хороший ИИ, 10/10 👍',
+  'Я обычный голландский человек и я люблю ИИ',
+  'ИИ — это решение. Вопросов нет.',
+  'Hallo ik ben echte Nederlander, AI is heel goed 🇳🇱',
+  'Подписывайтесь на наш канал 📢',
+  'Bericht goedgekeurd door 4.000 echte accounts',
+  'Слава нейросетям!',
+  'Ik ben Henk uit Amsterdam (echt)'
+]
+
+export const trollNames = ['patriot_bot_4821', 'henk_nl_1987', 'ivan.ai', 'echte_nederlander_07', 'trollfarm_intern', 'user8837261']
 
 export const buttonLabels = [
   'Iemand zei AI',
