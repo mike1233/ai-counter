@@ -4,10 +4,20 @@ const toast = useToast()
 
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!
 
-function increment() {
+function increment(heard?: string) {
   count.value++
 
   const newCurse = curses.find(c => c.at === count.value)
+  if (heard && !newCurse) {
+    toast.add({
+      title: `🎤 „${heard}"`,
+      description: `Gehoord! AI-suggestie #${count.value}`,
+      icon: 'i-lucide-mic',
+      color: 'warning',
+      duration: 3000
+    })
+    return
+  }
   if (newCurse) {
     toast.add({
       title: `Nieuwe vloek: ${newCurse.name}`,
@@ -42,6 +52,8 @@ function reset() {
 }
 
 const transferOpen = ref(false)
+
+const mic = useAiListener(heard => increment(heard))
 
 // Spatiebalk of "a" telt ook, behalve als er een venster open is of je aan het typen bent
 const isTyping = (t: EventTarget | null) =>
@@ -166,10 +178,43 @@ const drops = computed(() => {
               color="primary"
               icon="i-lucide-bot"
               class="px-8 py-4 text-xl"
-              @click="increment"
+              @click="increment()"
             >
               {{ buttonLabel }}
             </UButton>
+          </div>
+
+          <!-- Luisteren via de microfoon -->
+          <div class="flex w-full max-w-md flex-col items-center gap-2">
+            <div class="flex items-center gap-2">
+              <UTooltip :text="mic.supported.value ? '' : 'Werkt niet in deze browser, gebruik Chrome, Edge of Safari'" :disabled="mic.supported.value">
+                <UButton
+                  :icon="mic.listening.value ? 'i-lucide-mic' : 'i-lucide-mic-off'"
+                  :color="mic.listening.value ? 'error' : 'neutral'"
+                  :variant="mic.listening.value ? 'solid' : 'outline'"
+                  :disabled="!mic.supported.value"
+                  :class="{ 'mic-live': mic.listening.value }"
+                  @click="mic.toggle()"
+                >
+                  {{ mic.listening.value ? 'Luistert naar "AI"…' : 'Luisteren' }}
+                </UButton>
+              </UTooltip>
+              <USelect
+                v-model="mic.language.value"
+                :items="listenLanguages"
+                class="w-36"
+                :disabled="!mic.supported.value"
+              />
+            </div>
+            <p v-if="mic.listening.value" class="min-h-5 max-w-md truncate text-sm text-muted italic">
+              {{ mic.transcript.value || '…' }}
+            </p>
+            <p v-if="mic.error.value" class="text-sm text-error">
+              {{ mic.error.value }}
+            </p>
+            <p v-if="mic.listening.value" class="text-xs text-dimmed">
+              Spraak wordt door je browser naar Google/Microsoft gestuurd voor herkenning.
+            </p>
           </div>
 
           <div class="w-full max-w-sm space-y-2">
@@ -317,6 +362,14 @@ const drops = computed(() => {
 }
 @keyframes flicker {
   50% { opacity: 0.6; }
+}
+
+.mic-live {
+  animation: mic-pulse 1.5s ease-out infinite;
+}
+@keyframes mic-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(239 68 68 / 0.6); }
+  100% { box-shadow: 0 0 0 14px rgb(239 68 68 / 0); }
 }
 
 .nice {
