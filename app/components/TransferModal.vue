@@ -5,6 +5,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { counts, topics, countOf } = useCounter()
 const { settings, replaceAll } = useSettings()
+const trophies = useAchievements()
 const toast = useToast()
 
 // --- Versturen ---
@@ -25,7 +26,7 @@ const snapshotSummary = computed(() =>
 // Code opnieuw maken als het venster opent of het vinkje verandert (async door compressie)
 watch([open, includeSettings], async () => {
   if (!open.value) return
-  const c = await encodeTransfer(snapshot.value, includeSettings.value ? toRaw(settings.value) : undefined)
+  const c = await encodeTransfer(snapshot.value, includeSettings.value ? toRaw(settings.value) : undefined, trophies.unlocked.value)
   code.value = c
   link.value = transferLinkFor(c)
 }, { immediate: true })
@@ -45,6 +46,7 @@ const canShare = import.meta.client && typeof navigator.share === 'function'
 async function copy(text: string, what: string) {
   try {
     await navigator.clipboard.writeText(text)
+    trophies.flag('transfer')
     toast.add({ title: `${what} gekopieerd`, icon: 'i-lucide-clipboard-check', color: 'success', duration: 1500 })
   } catch {
     toast.add({ title: 'Kopiëren lukte niet, selecteer de tekst handmatig', color: 'error' })
@@ -53,6 +55,7 @@ async function copy(text: string, what: string) {
 
 async function share() {
   try {
+    trophies.flag('transfer')
     await navigator.share({ title: 'AI-teller', text: `AI-teller: ${snapshotSummary.value}`, url: link.value })
   } catch {
     // Gebruiker heeft het deelvenster gesloten
@@ -84,6 +87,7 @@ function acceptPending() {
   const done: string[] = []
   if (applyCount.value) {
     counts.value = { ...p.counts }
+    if (p.achievements) trophies.merge(p.achievements as Record<string, number>)
     done.push('standen')
   }
   if (p.settings !== undefined && applySettings.value) {
@@ -91,6 +95,7 @@ function acceptPending() {
     done.push('instellingen')
   }
   if (done.length) {
+    trophies.flag('transfer')
     toast.add({ title: `Overgenomen: ${done.join(' en ')}`, icon: 'i-lucide-check', color: 'success' })
   }
   pending.value = null
@@ -241,7 +246,7 @@ onMounted(() => {
         </p>
 
         <div class="space-y-2">
-          <UCheckbox v-model="applyCount" label="Standen overnemen" />
+          <UCheckbox v-model="applyCount" label="Standen overnemen" description="Behaalde trofeeën worden samengevoegd." />
           <UCheckbox
             v-if="pending.settings !== undefined"
             v-model="applySettings"

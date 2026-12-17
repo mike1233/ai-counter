@@ -10,6 +10,8 @@ export interface TransferPayload {
   createdAt: number
   // Ruwe instellingen; nog door sanitizeSettings halen voor gebruik
   settings?: unknown
+  // Behaalde trofeeën (id → tijdstip); nog door sanitizeUnlocked halen
+  achievements?: unknown
 }
 
 // Tellers controleren: alleen geldige onderwerp-ids en hele getallen
@@ -44,8 +46,11 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
   return new Uint8Array(await new Response(out).arrayBuffer())
 }
 
-export async function encodeTransfer(counts: Record<string, number>, settings?: unknown): Promise<string> {
-  const json = JSON.stringify(settings === undefined ? { c: counts, t: Date.now() } : { c: counts, t: Date.now(), s: settings })
+export async function encodeTransfer(counts: Record<string, number>, settings?: unknown, achievements?: Record<string, number>): Promise<string> {
+  const payload: Record<string, unknown> = { c: counts, t: Date.now() }
+  if (settings !== undefined) payload.s = settings
+  if (achievements && Object.keys(achievements).length) payload.a = achievements
+  const json = JSON.stringify(payload)
   const packed = await pipe(new TextEncoder().encode(json), new CompressionStream('deflate-raw'))
   return V2 + bytesToBase64Url(packed)
 }
@@ -82,7 +87,8 @@ export async function decodeTransfer(input: string): Promise<TransferPayload | n
     return {
       counts,
       createdAt: Number.isFinite(createdAt) ? createdAt : 0,
-      settings: data.s
+      settings: data.s,
+      achievements: data.a
     }
   } catch {
     return null

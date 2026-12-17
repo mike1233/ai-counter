@@ -12,6 +12,7 @@ const {
 } = useSettings()
 const { activeId, setCount } = useCounter()
 const colorMode = useColorMode()
+const trophies = useAchievements()
 const toast = useToast()
 
 const tabs = [
@@ -219,6 +220,13 @@ watch(open, (isOpen) => {
   if (!isOpen) preview.value = null
 })
 
+function confirmClearTrophies() {
+  if (confirm('Alle trofeeën en de geschiedenis van tellingen wissen? Je tellers blijven staan. Trofeeën die je met je huidige standen al haalt, krijg je meteen terug.')) {
+    trophies.clearAll()
+    toast.add({ title: 'Trofeeën gewist', icon: 'i-lucide-trophy', color: 'neutral', duration: 2000 })
+  }
+}
+
 function confirmResetAll() {
   if (confirm('Alle instellingen terug naar standaard, ook de onderwerpen? Tellers van AI/PO/Backlog blijven staan.')) resetAll()
 }
@@ -257,6 +265,20 @@ function confirmResetAll() {
               <UFormField label="Meldingen">
                 <USelect v-model="settings.behavior.toasts" :items="toastOptions" class="w-full" />
               </UFormField>
+              <USwitch
+                v-model="settings.behavior.achievementPopups"
+                label="Trofee-meldingen"
+                description="Laat een melding in beeld schuiven als je een trofee haalt."
+              />
+              <UButton
+                icon="i-lucide-trophy"
+                color="error"
+                variant="soft"
+                size="sm"
+                @click="confirmClearTrophies"
+              >
+                Trofeeën wissen
+              </UButton>
             </section>
 
             <USeparator />

@@ -2,6 +2,7 @@
 const { activeId, topics, activeTopic, countOf, setCount, safeMode } = useCounter()
 const { count, has, unlocked, next, progressToNext, chaos, customActive } = useCurses(() => activeTopic.value)
 const { settings, resolved } = useSettings()
+const trophies = useAchievements()
 const toast = useToast()
 
 const texts = computed(() => activeTopic.value.texts)
@@ -32,11 +33,12 @@ function flash(id: string) {
   }, 1500)
 }
 
-function increment(topicId = activeTopic.value.id, heard?: string) {
+function increment(topicId = activeTopic.value.id, heard?: string, source: CountSource = 'click') {
   const topic = topics.value.find(t => t.id === topicId)
   if (!topic) return
   const n = countOf(topicId) + 1
   setCount(topicId, n)
+  trophies.record(topicId, heard ? 'mic' : source)
 
   const isActive = topicId === activeTopic.value.id
   if (!isActive) flash(topicId)
@@ -88,25 +90,37 @@ function increment(topicId = activeTopic.value.id, heard?: string) {
 }
 
 function undo() {
-  if (count.value > 0) setCount(activeTopic.value.id, count.value - 1)
+  if (count.value > 0) {
+    setCount(activeTopic.value.id, count.value - 1)
+    trophies.flag('undo')
+  }
 }
 
 function reset() {
-  if (confirm(`${activeTopic.value.name} resetten naar 0? De vloeken van dit onderwerp verdwijnen (voorlopig).`)) {
+  if (confirm(`${activeTopic.value.name} resetten naar 0? De vloeken van dit onderwerp verdwijnen (voorlopig). Je trofeeën blijven.`)) {
+    if (count.value > 50) trophies.flag('resetRoulette')
     setCount(activeTopic.value.id, 0)
   }
 }
 
 const transferOpen = ref(false)
 const settingsOpen = ref(false)
+const trophiesOpen = ref(false)
 
-const mic = useAiListener((topicId, heard) => increment(topicId, heard))
+let lastMic = { text: '', topic: '', t: 0 }
+const mic = useAiListener((topicId, heard) => {
+  if (heard === lastMic.text && topicId !== lastMic.topic && Date.now() - lastMic.t < 5000) {
+    trophies.flag('doubleHit')
+  }
+  lastMic = { text: heard, topic: topicId, t: Date.now() }
+  increment(topicId, heard, 'mic')
+})
 
 // ---------- Sneltoetsen ----------
 // Spatie of A: actief onderwerp. 1–9: direct bij dat onderwerp, zonder te wisselen.
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)
-const modalOpen = () => transferOpen.value || settingsOpen.value || !!document.querySelector('[role="dialog"]')
+const modalOpen = () => transferOpen.value || settingsOpen.value || trophiesOpen.value || !!document.querySelector('[role="dialog"]')
 const shortcutsOn = computed(() => settings.value.behavior.shortcuts)
 const lastShortcut = computed(() => Math.min(topics.value.length, MAX_TOPICS))
 
@@ -117,13 +131,13 @@ function shortcut(run: () => void) {
 }
 
 defineShortcuts({
-  a: shortcut(() => increment()),
+  a: shortcut(() => increment(undefined, undefined, 'key')),
   ...Object.fromEntries(
     Array.from({ length: MAX_TOPICS }, (_, i) => [
       String(i + 1),
       shortcut(() => {
         const t = topics.value[i]
-        if (t) increment(t.id)
+        if (t) increment(t.id, undefined, 'key')
       })
     ])
   )
@@ -134,7 +148,7 @@ function onKeydown(e: KeyboardEvent) {
   // Op een gefocuste knop doet de browser zelf al een klik bij spatie
   if (e.code !== 'Space' || e.target instanceof HTMLButtonElement || isTyping(e.target) || modalOpen()) return
   e.preventDefault()
-  increment()
+  increment(undefined, undefined, 'key')
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
@@ -458,6 +472,17 @@ const drops = computed(() => {
             @click="settings.safeMode = !settings.safeMode"
           />
         </UTooltip>
+        <UTooltip text="Trofeeënkast">
+          <UButton
+            variant="ghost"
+            color="neutral"
+            icon="i-lucide-trophy"
+            aria-label="Trofeeën"
+            @click="trophiesOpen = true"
+          >
+            <span class="tabular-nums">{{ trophies.points.value }}</span>
+          </UButton>
+        </UTooltip>
         <UTooltip text="Instellingen">
           <UButton
             variant="ghost"
@@ -472,6 +497,8 @@ const drops = computed(() => {
 
     <TransferModal v-model:open="transferOpen" />
     <SettingsPanel v-model:open="settingsOpen" />
+    <TrophyCabinet v-model:open="trophiesOpen" />
+    <AchievementPopup />
   </UApp>
 </template>
 
