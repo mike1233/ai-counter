@@ -48,7 +48,6 @@ const swatches: Record<PrimaryColor, string> = {
 }
 
 // ---------- Onderwerpen ----------
-const iconOptions = topicIcons.map(icon => ({ label: icon.replace('i-lucide-', ''), value: icon, icon }))
 const newTopicName = ref('')
 
 function submitTopic() {
@@ -296,15 +295,30 @@ function confirmResetAll() {
               >
                 <div class="flex items-center gap-2">
                   <UKbd>{{ i + 1 }}</UKbd>
-                  <USelect
-                    :model-value="t.icon"
-                    :items="iconOptions"
-                    :icon="t.icon"
-                    class="w-16"
-                    :ui="{ value: 'hidden' }"
-                    aria-label="Icoon"
-                    @update:model-value="(v) => setTopicIcon(t.id, String(v))"
-                  />
+                  <UPopover :content="{ align: 'start' }">
+                    <UButton
+                      :icon="t.icon"
+                      color="neutral"
+                      variant="outline"
+                      trailing-icon="i-lucide-chevron-down"
+                      aria-label="Icoon kiezen"
+                    />
+                    <template #content="{ close }">
+                      <div class="grid grid-cols-6 gap-1 p-2">
+                        <UTooltip v-for="icon in topicIcons" :key="icon" :text="icon.replace('i-lucide-', '')">
+                          <UButton
+                            :icon="icon"
+                            :color="t.icon === icon ? 'primary' : 'neutral'"
+                            :variant="t.icon === icon ? 'soft' : 'ghost'"
+                            size="lg"
+                            square
+                            :aria-label="icon.replace('i-lucide-', '')"
+                            @click="setTopicIcon(t.id, icon); close()"
+                          />
+                        </UTooltip>
+                      </div>
+                    </template>
+                  </UPopover>
                   <UInput
                     :model-value="t.name"
                     class="flex-1"

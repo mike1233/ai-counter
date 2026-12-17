@@ -109,7 +109,6 @@ const isTyping = (t: EventTarget | null) =>
 const modalOpen = () => transferOpen.value || settingsOpen.value || !!document.querySelector('[role="dialog"]')
 const shortcutsOn = computed(() => settings.value.behavior.shortcuts)
 const lastShortcut = computed(() => Math.min(topics.value.length, MAX_TOPICS))
-const languages = listenLanguages
 
 function shortcut(run: () => void) {
   return () => {
@@ -209,9 +208,13 @@ const drops = computed(() => {
 
 <template>
   <UApp>
+    <!--
+      Alles hierbinnen mag vervloekt worden (draaien, spiegelen, filters).
+      De tabbladen en de bedieningsbalk staan er bewust buiten, zodat ze altijd klikbaar blijven.
+    -->
     <div
-      class="relative min-h-screen overflow-hidden transition-colors duration-700"
-      :class="rootClasses"
+      class="relative min-h-screen overflow-hidden pb-32 transition-colors duration-700"
+      :class="[rootClasses, { 'pt-14': topics.length > 1 }]"
       :style="rootStyle"
     >
       <!-- Lichtkrant -->
@@ -249,17 +252,6 @@ const drops = computed(() => {
           class="relative z-10 mx-auto flex max-w-2xl flex-col items-center gap-8 px-6 py-10 text-center"
           :class="{ 'curse-wobble': has('wobble') }"
         >
-          <!-- Onderwerpen -->
-          <UTabs
-            v-if="topics.length > 1"
-            v-model="activeId"
-            :items="tabItems"
-            :content="false"
-            variant="pill"
-            class="w-full"
-            :ui="{ list: 'mx-auto w-fit max-w-full overflow-x-auto overflow-y-hidden', trigger: 'flex-none' }"
-          />
-
           <div>
             <h1 class="text-4xl font-bold" :class="{ 'curse-flip': has('flip') }">
               {{ has('hacked') ? texts.hackedTitle : texts.title }}
@@ -287,39 +279,6 @@ const drops = computed(() => {
             >
               {{ buttonLabel }}
             </UButton>
-          </div>
-
-          <!-- Luisteren via de microfoon -->
-          <div class="flex w-full max-w-md flex-col items-center gap-2">
-            <div class="flex items-center gap-2">
-              <UTooltip :text="mic.supported.value ? '' : 'Werkt niet in deze browser, gebruik Chrome, Edge of Safari'" :disabled="mic.supported.value">
-                <UButton
-                  :icon="mic.listening.value ? 'i-lucide-mic' : 'i-lucide-mic-off'"
-                  :color="mic.listening.value ? 'error' : 'neutral'"
-                  :variant="mic.listening.value ? 'solid' : 'outline'"
-                  :disabled="!mic.supported.value"
-                  :class="{ 'mic-live': mic.listening.value }"
-                  @click="mic.toggle()"
-                >
-                  {{ mic.listening.value ? 'Luistert…' : 'Luisteren' }}
-                </UButton>
-              </UTooltip>
-              <USelect
-                v-model="mic.language.value"
-                :items="languages"
-                class="w-36"
-                :disabled="!mic.supported.value"
-              />
-            </div>
-            <p v-if="mic.listening.value" class="min-h-5 max-w-md truncate text-sm text-muted italic">
-              {{ mic.transcript.value || '…' }}
-            </p>
-            <p v-if="mic.error.value" class="text-sm text-error">
-              {{ mic.error.value }}
-            </p>
-            <p v-if="mic.listening.value" class="text-xs text-dimmed">
-              Luistert naar alle onderwerpen. Spraak wordt door je browser naar Google/Microsoft gestuurd voor herkenning.
-            </p>
           </div>
 
           <div class="w-full max-w-sm space-y-2">
@@ -350,37 +309,6 @@ const drops = computed(() => {
             </UBadge>
           </div>
 
-          <div class="flex flex-wrap justify-center gap-2">
-            <UButton variant="ghost" color="neutral" icon="i-lucide-undo-2" @click="undo">
-              -1
-            </UButton>
-            <UButton variant="ghost" color="neutral" icon="i-lucide-rotate-ccw" @click="reset">
-              Reset
-            </UButton>
-            <UButton variant="ghost" color="neutral" icon="i-lucide-qr-code" @click="transferOpen = true">
-              Overzetten
-            </UButton>
-            <UTooltip :text="safeMode ? 'Vloeken weer aan' : 'Kantoorveilige modus'">
-              <UButton
-                variant="ghost"
-                :color="safeMode ? 'success' : 'neutral'"
-                :icon="safeMode ? 'i-lucide-shield-check' : 'i-lucide-shield'"
-                :aria-label="safeMode ? 'Vloeken weer aan' : 'Kantoorveilige modus'"
-                @click="settings.safeMode = !settings.safeMode"
-              />
-            </UTooltip>
-            <UButton
-              variant="ghost"
-              color="neutral"
-              icon="i-lucide-settings"
-              aria-label="Instellingen"
-              @click="settingsOpen = true"
-            />
-          </div>
-
-          <TransferModal v-model:open="transferOpen" />
-          <SettingsPanel v-model:open="settingsOpen" />
-
           <p v-if="shortcutsOn" class="text-xs text-dimmed">
             Tip: spatiebalk of <UKbd>A</UKbd> telt bij dit onderwerp<template v-if="topics.length > 1">
               , <UKbd>1</UKbd>–<UKbd>{{ lastShortcut }}</UKbd> direct bij een onderwerp
@@ -389,6 +317,88 @@ const drops = computed(() => {
         </main>
       </div>
     </div>
+
+    <!-- Vaste balk bovenaan: onderwerpen (buiten de vloeken) -->
+    <header
+      v-if="topics.length > 1"
+      class="fixed inset-x-0 top-0 z-40 border-b border-default bg-default/85 px-3 py-2 backdrop-blur"
+    >
+      <UTabs
+        v-model="activeId"
+        :items="tabItems"
+        :content="false"
+        variant="pill"
+        size="sm"
+        class="w-full"
+        :ui="{ list: 'mx-auto w-fit max-w-full overflow-x-auto overflow-y-hidden', trigger: 'flex-none' }"
+      />
+    </header>
+
+    <!-- Vaste balk onderaan: bediening (buiten de vloeken) -->
+    <footer class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 p-3">
+      <div
+        v-if="mic.listening.value || mic.error.value"
+        class="pointer-events-auto max-w-[min(36rem,calc(100vw-1.5rem))] rounded-lg border border-default bg-default/90 px-3 py-1.5 text-center shadow backdrop-blur"
+      >
+        <p v-if="mic.error.value" class="text-sm text-error">
+          {{ mic.error.value }}
+        </p>
+        <template v-else>
+          <p class="truncate text-sm italic text-muted">
+            {{ mic.transcript.value || '…' }}
+          </p>
+          <p class="text-xs text-dimmed">
+            Luistert naar alle onderwerpen · spraak gaat via je browser naar Google/Microsoft
+          </p>
+        </template>
+      </div>
+
+      <div class="pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl border border-default bg-default/90 p-1.5 shadow-lg backdrop-blur">
+        <UTooltip :text="mic.supported.value ? 'Taal en woorden: Instellingen → Microfoon' : 'Werkt niet in deze browser, gebruik Chrome, Edge of Safari'">
+          <UButton
+            :icon="mic.listening.value ? 'i-lucide-mic' : 'i-lucide-mic-off'"
+            :color="mic.listening.value ? 'error' : 'neutral'"
+            :variant="mic.listening.value ? 'solid' : 'ghost'"
+            :disabled="!mic.supported.value"
+            :class="{ 'mic-live': mic.listening.value }"
+            @click="mic.toggle()"
+          >
+            {{ mic.listening.value ? 'Luistert…' : 'Luisteren' }}
+          </UButton>
+        </UTooltip>
+        <USeparator orientation="vertical" class="h-6" />
+        <UButton variant="ghost" color="neutral" icon="i-lucide-undo-2" @click="undo">
+          -1
+        </UButton>
+        <UButton variant="ghost" color="neutral" icon="i-lucide-rotate-ccw" @click="reset">
+          Reset
+        </UButton>
+        <UButton variant="ghost" color="neutral" icon="i-lucide-qr-code" @click="transferOpen = true">
+          Overzetten
+        </UButton>
+        <UTooltip :text="safeMode ? 'Vloeken weer aan' : 'Kantoorveilige modus'">
+          <UButton
+            variant="ghost"
+            :color="safeMode ? 'success' : 'neutral'"
+            :icon="safeMode ? 'i-lucide-shield-check' : 'i-lucide-shield'"
+            :aria-label="safeMode ? 'Vloeken weer aan' : 'Kantoorveilige modus'"
+            @click="settings.safeMode = !settings.safeMode"
+          />
+        </UTooltip>
+        <UTooltip text="Instellingen">
+          <UButton
+            variant="ghost"
+            color="neutral"
+            icon="i-lucide-settings"
+            aria-label="Instellingen"
+            @click="settingsOpen = true"
+          />
+        </UTooltip>
+      </div>
+    </footer>
+
+    <TransferModal v-model:open="transferOpen" />
+    <SettingsPanel v-model:open="settingsOpen" />
   </UApp>
 </template>
 
